@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>알록달록 색칠놀이</title>
 <meta name="theme-color" content="#f2f2f5">
+<meta name="color-scheme" content="only light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="색칠놀이">
@@ -23,7 +24,7 @@
    COLOUR light grey chrome #f2f2f5, white cards, ink #1c1c1e, one blue #3478f6 for selection
    TYPE Noto Sans KR 500/700 (system sans fallback)
    LAYOUT portrait: tool + colour cards on top, paper, action bar at the bottom / landscape: paper left, the same parts stacked in a 248px column */
-:root{color-scheme:light;--chrome:#f2f2f5;--card:#fbfbfd;--edge:#e3e3e8;--ink:#1c1c1e;--sub:#8e8e93;--blue:#3478f6;--blue2:#e8f0fe}
+:root{color-scheme:only light;--chrome:#f2f2f5;--card:#fbfbfd;--edge:#e3e3e8;--ink:#1c1c1e;--sub:#8e8e93;--blue:#3478f6;--blue2:#e8f0fe}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -53,8 +54,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .dots button[aria-current=true]{background:#636366}
 .dots button.clock{width:14px;height:14px;background:none;display:grid;place-items:center}
 .dots button.clock svg{width:14px;height:14px}
-.stage{grid-area:stage;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;background:#fff}
-.paper{position:relative;background:#fff;touch-action:none;overflow:hidden}
+.stage{grid-area:stage;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;background:#fff;overflow:hidden;touch-action:none}
+.paper{position:relative;background:#fff;touch-action:none;overflow:hidden;transform-origin:0 0;flex:none}
+.paper.zoomed{box-shadow:0 0 0 1px var(--edge),0 6px 24px rgba(0,0,0,.12)}
+.zoombtn{position:absolute;left:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;border-radius:999px;background:rgba(28,28,30,.82);color:#fff;font-size:14px;font-weight:500}
+.zoombtn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .paper canvas{position:absolute;inset:0;width:100%;height:100%}
 #lines{pointer-events:none}
 #wet{pointer-events:none;mix-blend-mode:multiply}
@@ -214,6 +218,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
   <main class="stage" id="stage">
     <div class="paper" id="paper"><canvas id="paint"></canvas><canvas id="wet"></canvas><canvas id="lines"></canvas></div>
     <div class="toast" id="toast"></div>
+    <button class="zoombtn" id="zoomBtn" hidden aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>100%</span></button>
   </main>
 
   <nav class="nav">
@@ -277,7 +282,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=d8b6249b7b"></script>
+<script src="dogan.js?v=59718cf87f"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -428,11 +433,13 @@ $('wheelOk').onclick = () => { pickColor(hex(hsv(wh, ws, +$('bright').value / 10
 let toastT;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500); }
 
-/* ---------- paper size: fills the free space; rotating keeps the drawing and letterboxes it ---------- */
+/* ---------- paper size: the sheet always takes the screen's shape. Turning the device re-cuts the sheet around
+   what is on it (nothing is scaled), so landscape gets a landscape sheet and the picture keeps its size ---------- */
 function stageBox(){ const r = stage.getBoundingClientRect(); return {w: Math.max(120, r.width), h: Math.max(120, r.height)}; }
 function fitPaper(){
   const {w, h} = stageBox(), s = Math.min(w / W, h / H);
   paper.style.width = Math.floor(W * s) + 'px'; paper.style.height = Math.floor(H * s) + 'px';
+  clampView(); applyView();
 }
 function setSize(w, h){ W = w; H = h; U = Math.min(W, H) / 1024; for (const c of [paint, wet, lines]){ c.width = W; c.height = H; } lineMask = null; fitPaper(); }
 function newPaper(){
@@ -440,16 +447,90 @@ function newPaper(){
   setSize(Math.round(w * k), Math.round(h * k));
   pc.fillStyle = '#fff'; pc.fillRect(0,0,W,H);
 }
-const ro = new ResizeObserver(() => { fitPaper(); if (!$('toolPop').hidden) closePops(); }); ro.observe(stage);
+// everything on the sheet: line art plus any paint that is not plain white
+function contentBox(){
+  const l = lc.getImageData(0, 0, W, H).data, p = pc.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++){ let any = false; const o = y * W;
+    for (let x = 0; x < W; x++){ const i = (o + x) * 4; if (l[i+3] > 24 || p[i] < 248 || p[i+1] < 248 || p[i+2] < 248){ if (x < x0) x0 = x; if (x > x1) x1 = x; any = true; } }
+    if (any){ if (y < y0) y0 = y; y1 = y; } }
+  return x1 < 0 ? null : {x0, y0, x1, y1};
+}
+function fitSheetToStage(force){
+  const {w, h} = stageBox(), a = w / h;
+  if (!force && Math.abs(Math.log(a / (W / H))) < .18) return false;      // small changes (a phone's address bar) keep the sheet
+  const box = contentBox();
+  if (!box){ newPaper(); hiddenMask = null; resetView(); return true; }
+  const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1, pad = Math.round(Math.max(bw, bh) * .03) + 4;
+  let nw = bw + pad * 2, nh = bh + pad * 2;
+  if (nw / nh < a) nw = nh * a; else nh = nw / a;
+  const k = Math.sqrt(1200000 / (nw * nh)); if (k > 1){ nw *= k; nh *= k; }
+  nw = Math.round(nw); nh = Math.round(nh);
+  const dx = Math.round((nw - bw) / 2 - box.x0), dy = Math.round((nh - bh) / 2 - box.y0);
+  if (nw === W && nh === H && !dx && !dy) return false;
+  const copy = src => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(src, 0, 0); return c; };
+  const cp = copy(paint), cl = copy(lines), oldW = W, oldH = H, oldMask = hiddenMask && hiddenMask.length === W * H ? hiddenMask : null;
+  setSize(nw, nh); pc.fillStyle = '#fff'; pc.fillRect(0, 0, W, H); pc.drawImage(cp, dx, dy); lc.drawImage(cl, dx, dy);
+  if (oldMask){ const m = new Uint8Array(W * H);
+    for (let y = 0; y < oldH; y++){ const ny = y + dy; if (ny < 0 || ny >= H) continue; for (let x = 0; x < oldW; x++){ const nx = x + dx; if (nx >= 0 && nx < W) m[ny * W + nx] = oldMask[y * oldW + x]; } }
+    hiddenMask = m; } else hiddenMask = null;
+  lineMask = null; resetView(); return true;
+}
+let reshapeT;
+const ro = new ResizeObserver(() => {
+  fitPaper(); if (!$('toolPop').hidden) closePops();
+  clearTimeout(reshapeT);
+  reshapeT = setTimeout(function again(){ if (drawing || touches.size){ reshapeT = setTimeout(again, 400); return; } fitSheetToStage(false); }, 350);
+}); ro.observe(stage);
+
+/* ---------- zoom and pan: two fingers pinch and slide the sheet, a mouse wheel zooms; the badge puts it back ---------- */
+let view = {s: 1, x: 0, y: 0};
+const touches = new Map(); let pinch = null, pinchLock = false;
+function applyView(){
+  const z = view.s > 1.01; paper.style.transform = z ? `translate(${view.x}px,${view.y}px) scale(${view.s})` : '';
+  paper.classList.toggle('zoomed', z); $('zoomBtn').hidden = !z; $('zoomBtn').querySelector('span').textContent = Math.round(view.s * 100) + '%';
+}
+function clampView(){
+  if (view.s <= 1.01){ view = {s: 1, x: 0, y: 0}; return; }
+  const sw = stage.clientWidth, sh = stage.clientHeight, pw = paper.offsetWidth * view.s, ph = paper.offsetHeight * view.s, ox = paper.offsetLeft, oy = paper.offsetTop;
+  // keep part of the sheet over the middle of the screen so it can't get lost
+  view.x = Math.min(sw * .75 - ox, Math.max(sw * .25 - ox - pw, view.x));
+  view.y = Math.min(sh * .75 - oy, Math.max(sh * .25 - oy - ph, view.y));
+}
+function resetView(){ view = {s: 1, x: 0, y: 0}; applyView(); }
+function zoomAt(m, s){ s = Math.min(6, Math.max(1, s)); const k = s / view.s; view = {s, x: m.x - (m.x - view.x) * k, y: m.y - (m.y - view.y) * k}; clampView(); applyView(); }
+const stagePt = e => { const r = stage.getBoundingClientRect(); return {x: e.clientX - r.left - paper.offsetLeft, y: e.clientY - r.top - paper.offsetTop}; };
+stage.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  touches.set(e.pointerId, stagePt(e));
+  if (touches.size >= 2){
+    e.stopPropagation(); e.preventDefault();
+    if (touches.size === 2){ cancelStroke(); const [a, b] = [...touches.values()];
+      pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}, v: {...view}}; pinchLock = true; }
+  }
+}, true);
+stage.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, stagePt(e));
+  if (!pinch || touches.size < 2) return;
+  e.stopPropagation();
+  const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+  const s = Math.min(6, Math.max(1, pinch.v.s * d / pinch.d)), k = s / pinch.v.s;
+  view = {s, x: m.x - (pinch.m.x - pinch.v.x) * k, y: m.y - (pinch.m.y - pinch.v.y) * k}; clampView(); applyView();
+}, true);
+const lift = e => { if (!touches.delete(e.pointerId)) return; if (touches.size < 2) pinch = null; if (!touches.size) setTimeout(() => { if (!touches.size) pinchLock = false; }, 60); };
+stage.addEventListener('pointerup', lift, true); stage.addEventListener('pointercancel', lift, true);
+stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(stagePt(e), view.s * Math.exp(-e.deltaY * .0015)); }, {passive: false});
+$('zoomBtn').onclick = resetView;
 
 /* ---------- undo / redo ---------- */
 const undo = [], redo = [];
 const snap = all => ({w: W, h: H, p: pc.getImageData(0,0,W,H), l: all ? lc.getImageData(0,0,W,H) : null, m: hiddenMask});
 function restore(u){ if (u.w !== W || u.h !== H) setSize(u.w, u.h); pc.putImageData(u.p,0,0); if (u.l){ lc.putImageData(u.l,0,0); hiddenMask = u.m; } lineMask = null; }
-function pushUndo(all){ undo.push(snap(all)); if (undo.length > 15) undo.shift(); redo.length = 0; navState(); }
+const undoCap = () => Math.max(6, Math.min(15, Math.floor(160e6 / (W * H * 4))));
+function pushUndo(all){ undo.push(snap(all)); while (undo.length > undoCap()) undo.shift(); redo.length = 0; navState(); }
 function navState(){ $('bUndo').disabled = !undo.length; $('bRedo').disabled = !redo.length; }
-$('bUndo').onclick = () => { const u = undo.pop(); if (!u) return; redo.push(snap(!!u.l)); restore(u); navState(); };
-$('bRedo').onclick = () => { const u = redo.pop(); if (!u) return; undo.push(snap(!!u.l)); restore(u); navState(); };
+$('bUndo').onclick = () => { const u = undo.pop(); if (!u) return; redo.push(snap(!!u.l)); restore(u); fitSheetToStage(false); navState(); };
+$('bRedo').onclick = () => { const u = redo.pop(); if (!u) return; undo.push(snap(!!u.l)); restore(u); fitSheetToStage(false); navState(); };
 
 /* ---------- drawing ---------- */
 function pos(e){ const r = paper.getBoundingClientRect(); return {x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height}; }
@@ -624,10 +705,11 @@ let penOn = false;
 paper.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (drawing) return;                                   // a palm or second finger landing mid-stroke is ignored
+  if (pinchLock || (e.pointerType === 'touch' && touches.size > 1)) return;          // two fingers zoom, they don't paint
   if (e.pointerType === 'touch' && performance.now() - lastPenAt < 1500) return;   // palm resting while the pen is in use
   try { paper.setPointerCapture(e.pointerId); } catch (_) {}
   const p = pos(e), t = activeTool();
-  if (t === 'fill'){ floodFill(p.x|0, p.y|0, color); return; }
+  if (t === 'fill'){ pendingFill = {id: e.pointerId, p, cx: e.clientX, cy: e.clientY}; return; }
   penOn = isPen(e); if (penOn){ lastPenAt = performance.now(); if (!penToast){ penToast = true; toast('펜 필압이 켜졌어요: 살살 누르면 가늘게'); } }
   readPressure(e, true);
   pushUndo(false);
@@ -639,7 +721,7 @@ paper.addEventListener('pointerdown', e => {
 let lastPenAt = -1e9;
 paper.addEventListener('pointermove', e => {
   if (e.pointerType === 'pen') lastPenAt = performance.now();
-  if (!drawing || e.pointerId !== strokeId) return;
+  if (!drawing || e.pointerId !== strokeId || pinch) return;
   const t = activeTool(), co = e.getCoalescedEvents ? e.getCoalescedEvents() : [], evs = co.length ? co : [e];
   for (const ev of evs){
     readPressure(ev, false); const p = pos(ev), w = widthPx() * pressW();
@@ -647,7 +729,16 @@ paper.addEventListener('pointermove', e => {
     last = p;
   }
 });
-const end = e => { if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; };
+let pendingFill = null;
+function cancelStroke(){
+  pendingFill = null; if (!drawing) return;
+  drawing = false; last = null; wc.clearRect(0, 0, W, H); wetTool = null; wet.style.filter = 'none'; wet.style.mixBlendMode = 'multiply'; under = null; strokeId = null; penOn = false; penP = .5;
+  const u = undo.pop(); if (u) restore(u); navState();
+}
+const end = e => {
+  if (e && pendingFill && e.pointerId === pendingFill.id){ const f = pendingFill; pendingFill = null;
+    if (e.type === 'pointerup' && !pinchLock && Math.hypot(e.clientX - f.cx, e.clientY - f.cy) < 14) floodFill(f.p.x|0, f.p.y|0, color); return; }
+  if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; };
 paper.addEventListener('pointerup', end); paper.addEventListener('pointercancel', end);
 function setTool(t){ mode = t === 'fill' ? 'fill' : 'draw'; renderTool(); }
 
@@ -711,13 +802,21 @@ async function loadTemplate(t){
   const id = tc.getImageData(0, 0, im.width, im.height), d = id.data;
   for (let i = 0; i < d.length; i += 4){ const a = 255 - (.299 * d[i] + .587 * d[i+1] + .114 * d[i+2]); d[i] = d[i+1] = d[i+2] = 17; d[i+3] = a < 24 ? 0 : Math.min(255, a * 1.15); }
   lc.clearRect(0, 0, W, H); lc.putImageData(id, m, m); lineMask = null; hiddenMask = null;
+  fitSheetToStage(true);
 }
-{
+function renderTplList(){
   let lastCat = null;
   $('tpls').innerHTML = TEMPLATES.map((t, i) => {
     const head = t.cat && t.cat !== lastCat ? `<h3 class="tplhead">${t.cat}</h3>` : ''; lastCat = t.cat || lastCat;
-    return head + `<button class="tpl" data-i="${i}">${t.th ? `<img src="${t.th}" alt="" loading="lazy" decoding="async">` : '<span class="blankth"></span>'}<span>${t.name}</span></button>`;
+    return head + `<button class="tpl" data-i="${i}">${t.th ? `<img src="${t.th}" alt="" decoding="async">` : '<span class="blankth"></span>'}<span>${t.name}</span></button>`;
   }).join('');
+}
+renderTplList();
+if (!window.DOGAN){   // the drawings file did not arrive (slow or dropped connection): try once more
+  const sc = document.createElement('script'); sc.src = 'dogan.js?retry=' + Date.now();
+  sc.onload = () => { if (window.DOGAN){ TEMPLATES.push(...window.DOGAN); renderTplList(); } };
+  sc.onerror = () => toast('도안을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요');
+  document.head.append(sc);
 }
 $('tpls').addEventListener('click', async e => {
   const b = e.target.closest('.tpl'); if (!b || tplBusy) return;
@@ -919,7 +1018,7 @@ $('pvGo').onclick = () => {
   }
   setSize(PW, PH);
   pc.fillStyle = '#fff'; pc.fillRect(0,0,W,H); lc.putImageData(artData,0,0); lineMask = null;
-  hiddenMask = walls ? dilate(walls, 2) : null; curId = null; curName = '사진 도안';
+  hiddenMask = walls ? dilate(walls, 2) : null; curId = null; curName = '사진 도안'; fitSheetToStage(true);
   close('ovPhoto'); if (pmode === 'gray'){ mode = 'draw'; drawTool = 'brush'; renderTool(); toast('흑백 그림 위에 색칠해 보세요'); } else { setTool('fill'); toast('도안 완성! 색칠해 볼까요?'); }
 };
 
@@ -1034,7 +1133,7 @@ async function openSaved(s, id){
   hiddenMask = null;
   if (mb){ const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', {willReadFrequently:true}); c.drawImage(mb, 0, 0);
     const d = c.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = d[i*4+3] > 127 ? 1 : 0; hiddenMask = m; }
-  lineMask = null; curId = id; curName = String(r.name || '그림');
+  lineMask = null; curId = id; curName = String(r.name || '그림'); fitSheetToStage(true);
   undo.length = 0; redo.length = 0; navState();
 }
 $('bSave').onclick = async () => {
