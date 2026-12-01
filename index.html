@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>알록달록 색칠놀이</title>
+<meta name="theme-color" content="#f2f2f5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="색칠놀이">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, calm and polished so the child's colours are the only loud thing
+   IDEA a quiet art desk: a tool holder card, a paint-chip card, white paper, a slim action bar
+   PICTURE the coloring page, full width and white, already half coloured
+   COLOUR light grey chrome #f2f2f5, white cards, ink #1c1c1e, one blue #3478f6 for selection
+   TYPE Noto Sans KR 500/700 (system sans fallback)
+   LAYOUT portrait: tool + colour cards on top, paper, action bar at the bottom / landscape: paper left, the same parts stacked in a 248px column */
+:root{color-scheme:light;--chrome:#f2f2f5;--card:#fbfbfd;--edge:#e3e3e8;--ink:#1c1c1e;--sub:#8e8e93;--blue:#3478f6;--blue2:#e8f0fe}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--chrome);color:var(--ink);font:15px/1.4 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+.app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top" "stage" "nav"}
+.top{grid-area:top;display:grid;grid-template-columns:112px minmax(0,1fr);gap:6px;padding:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px)) 6px max(6px,env(safe-area-inset-left,0px))}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:18px}
+.toolcard{position:relative;height:128px;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding:14px 22px 0 0}
+.toolcard .art{width:64px;height:200px;display:block;flex:none}
+.toolcard .art svg{width:100%;height:100%;display:block}
+.chev{position:absolute;right:8px;top:50%;width:18px;height:18px;margin-top:-9px;stroke:var(--sub)}
+.colorcard{height:128px;display:grid;grid-template-columns:minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) 18px;padding:8px 6px 4px 6px}
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.pages::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));place-items:center}
+.chip{width:40px;height:40px;border-radius:50%;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:transform .12s}
+.chip:active{transform:scale(.9)}
+.chip[aria-pressed=true]::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2.5px solid var(--blue)}
+.extras{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));place-items:center}
+.picker{width:40px;height:40px;border-radius:50%;background:conic-gradient(#ff3b30,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);display:grid;place-items:center;position:relative}
+.picker::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--pick,#fff);border:2px solid #fff}
+.setsbtn{width:40px;height:40px;display:grid;grid-template-columns:repeat(3,8px);gap:4px;place-content:center}
+.setsbtn i{width:8px;height:8px;border-radius:50%}
+.dots{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:10px}
+.dots button{width:7px;height:7px;border-radius:50%;background:#c7c7cc}
+.dots button[aria-current=true]{background:#636366}
+.dots button.clock{width:14px;height:14px;background:none;display:grid;place-items:center}
+.dots button.clock svg{width:14px;height:14px}
+.stage{grid-area:stage;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;background:#fff}
+.paper{position:relative;background:#fff;touch-action:none;overflow:hidden}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%}
+#lines{pointer-events:none}
+#wet{pointer-events:none;mix-blend-mode:multiply}
+.nav{grid-area:nav;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;align-items:center;padding:6px max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:var(--card);border-top:1px solid var(--edge)}
+.nb{height:52px;display:grid;place-items:center;border-radius:14px}
+.nb svg{width:26px;height:26px;fill:none;stroke:#3a3a3c;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nb[aria-pressed=true]{background:var(--blue2)}
+.nb[aria-pressed=true] svg{stroke:var(--blue)}
+.nb:disabled svg{stroke:#c7c7cc}
+.nb.go{justify-self:center;width:52px;border-radius:50%;background:var(--blue);box-shadow:0 4px 12px rgba(52,120,246,.35)}
+.nb.hero{justify-self:center;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#ff8a7a 0%,#ffc85c 35%,#5fd3a5 68%,#5b9bff 100%);box-shadow:0 4px 14px rgba(255,138,122,.35)}
+.nb.hero svg{stroke:#fff;stroke-width:2}
+.nb.go svg{stroke:#fff}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(28,28,30,.86);color:#fff;padding:8px 16px;border-radius:999px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;z-index:3}
+.toast.on{opacity:1}
+
+/* popovers */
+.scrim{position:fixed;inset:0;z-index:4}
+.pop{position:fixed;z-index:5;background:var(--card);border:1px solid var(--edge);border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.14)}
+.toolpop{padding:0 14px;overflow:hidden}
+.toolrow{display:flex;justify-content:space-around;align-items:flex-start;height:132px;gap:2px;overflow:hidden;margin:0 -14px;padding:0 8px}
+.tl{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;max-width:72px;overflow:visible}
+.tl svg{width:56px;height:175px;flex:none;margin-top:34px;transition:transform .18s}
+.tl[aria-pressed=true] svg{transform:translateY(-26px)}
+.tl span{font-size:11px;color:var(--sub);height:0;overflow:hidden}
+.sizebox{border-top:1px solid var(--edge);margin:0 -14px;padding:10px 18px 14px;display:grid;gap:6px}
+.sizebox canvas{width:100%;height:56px}
+.slider{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px}
+.slider button{width:36px;height:36px;display:grid;place-items:center;border-radius:50%}
+.slider button svg{width:22px;height:22px;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:26px;border-radius:13px;background:#ececf0}
+input[type=range]::-moz-range-track{height:26px;border-radius:13px;background:#ececf0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.sizeval{text-align:center;font-size:13px;color:var(--sub)}
+.setspop{padding:18px 20px 12px;max-height:min(72vh,560px);overflow-y:auto}
+.pophead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pophead h3{margin:0;font-size:20px;font-weight:700}
+.x{width:36px;height:36px;border-radius:50%;background:#ececf0;display:grid;place-items:center}
+.x svg{width:16px;height:16px;stroke:#636366;stroke-width:2.2;stroke-linecap:round}
+.set{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:12px;width:100%;padding:12px 4px;border-bottom:1px solid var(--edge);text-align:left}
+.set:last-child{border-bottom:0}
+.set b{font-weight:500;font-size:14px;color:#3a3a3c}
+.set .mini{display:grid;grid-template-columns:repeat(4,28px);gap:10px 14px}
+.set .mini i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.set[aria-current=true] b{color:var(--blue)}
+.wheelpop{padding:16px 18px 14px;display:grid;gap:12px;width:min(340px,calc(100vw - 16px))}
+.wheelwrap{position:relative;width:min(240px,62vw);aspect-ratio:1;justify-self:center;touch-action:none}
+.wheelwrap canvas{width:100%;height:100%;border-radius:50%;display:block}
+.knob{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:4px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none}
+.bright{height:30px;border-radius:15px}
+.bright::-webkit-slider-runnable-track{background:transparent!important}
+.bright::-moz-range-track{background:transparent!important}
+.wheelfoot{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px}
+.swatchbig{width:52px;height:52px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.wheelfoot .btn{padding:12px 22px}
+.menu{padding:6px;min-width:220px}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;font-size:15px;text-align:left}
+.menu button:active{background:#ececf0}
+.menu svg{width:22px;height:22px;fill:none;stroke:#3a3a3c;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.menu .danger{color:#e5352b}.menu .danger svg{stroke:#e5352b}
+
+/* sheets */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:flex-end;justify-content:center;z-index:6}
+.box{background:var(--card);border-radius:28px 28px 0 0;padding:20px max(20px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));width:min(620px,100%);max-height:92%;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.box h2{margin:0;font-size:20px;font-weight:700}
+.box p{margin:0;color:var(--sub);font-size:14px}
+.tpls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tpl{background:#fff;border-radius:18px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid var(--edge);font-size:14px}
+.tpl img,.tpl .blankth{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.tpl .blankth{border:2px dashed var(--edge);border-radius:12px}
+.tpl span:last-child{font-size:13px;line-height:1.3;text-align:center;word-break:keep-all}
+.tplhead{grid-column:1/-1;margin:10px 2px 0;font-size:15px;font-weight:700;color:#3a3a3c}
+.tplhead:first-of-type{margin-top:4px}
+@media (min-width:560px){.tpls{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.photocard{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#fff1ee,#eef5ff);border:1px solid #e6e2f5}
+.photocard .pci{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#ff8a7a,#ffc85c 40%,#5fd3a5 70%,#5b9bff)}
+.photocard svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.photocard b{display:block;font-size:16px;font-weight:700}
+.photocard small{display:block;font-size:13px;color:var(--sub);margin-top:2px}
+.tpl.up{justify-content:center;background:var(--blue2);border-color:#c9dafc;color:var(--blue)}
+.tpl.up svg{width:40px;height:40px}
+.prev{width:100%;max-height:46vh;object-fit:contain;background:#fff;border-radius:18px;border:1px solid var(--edge)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#ececf0;border-radius:12px;padding:3px;gap:3px}
+.seg button{padding:10px 8px;border-radius:10px;font-size:14px;font-weight:500;color:#636366}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pvwrap{position:relative}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.7);border-radius:18px;font-size:15px;color:#3a3a3c}
+.row{display:flex;gap:12px;align-items:center}
+.row label{width:64px;flex:none;font-size:14px}
+.row input{flex:1}
+.btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn{padding:12px 20px;border-radius:999px;background:#ececf0;font-size:15px;font-weight:500}
+.btn.go{background:var(--blue);color:#fff}
+.btn.danger{background:#fdecea;color:#d93025}
+.savemsg{color:var(--ink)!important;font-weight:500}
+.mine{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 4px;scrollbar-width:none}
+.mine::-webkit-scrollbar{display:none}
+.mcard{flex:0 0 116px;position:relative}
+.mgo{width:100%;background:#fff;border:1px solid var(--edge);border-radius:16px;padding:6px;display:flex;flex-direction:column;gap:3px;align-items:center}
+.mcard.cur .mgo{border:2px solid var(--blue)}
+.mgo img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:#fff}
+.mgo b{font-size:12px;font-weight:500;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mgo small{font-size:11px;color:var(--sub)}
+.mdel{position:absolute;top:-4px;right:-4px;min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:#fff;border:1px solid var(--edge);color:#636366;font-size:17px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.mdel.armed{background:#fdecea;border-color:#f6c6c1;color:#d93025;font-size:12px;font-weight:700}
+.saved{width:100%;max-height:58vh;object-fit:contain;border-radius:18px;border:1px solid var(--edge);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+
+/* landscape: paper on the left, controls stacked in a column on the right */
+@media (orientation:landscape){
+.app{grid-template-columns:minmax(0,1fr) 248px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage top" "stage ." "stage nav"}
+.top{grid-template-columns:minmax(0,1fr);padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 0 0}
+.toolcard{height:96px;padding-top:10px}
+.toolcard .art{width:52px;height:160px}
+.colorcard{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 18px;padding:8px 6px 4px}
+.page{grid-template-rows:repeat(2,52px)}
+.extras{grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,1fr));height:52px;border-top:1px solid var(--edge);margin-top:4px}
+.nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 2px;border:1px solid var(--edge);border-radius:18px;margin:0 max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) 0;padding:8px 6px}
+.nb.go{justify-self:center}
+}
+@media (orientation:landscape) and (max-height:480px){
+.app{grid-template-columns:minmax(0,1fr) 220px}
+.top{gap:4px;padding-top:max(4px,env(safe-area-inset-top,0px))}
+.toolcard{height:60px;border-radius:14px;padding-top:6px}.toolcard .art{width:36px;height:110px}
+.colorcard{padding:4px;border-radius:14px}
+.page{grid-template-rows:repeat(2,40px)}
+.chip{width:32px;height:32px}
+.extras{height:40px}.picker,.setsbtn{width:32px;height:32px}.picker::before{width:22px;height:22px}
+.dots{height:12px}
+.nav{padding:2px;margin-bottom:max(4px,env(safe-area-inset-bottom,0px))}
+.nb{height:38px}.nb.go{width:38px}.nb.hero{width:42px;height:42px;border-radius:14px}.nb svg{width:22px;height:22px}
+}
+@media (orientation:portrait) and (min-width:700px){
+.top{grid-template-columns:150px minmax(0,1fr)}
+.colorcard{grid-template-columns:minmax(0,1fr) 64px}
+.page{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:1fr}
+.toolcard,.colorcard{height:104px}
+.chip{width:46px;height:46px}
+.extras{grid-template-rows:none;grid-template-columns:1fr}.extras .setsbtn{display:none}
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <button class="card toolcard" id="toolCard" aria-label="도구와 굵기 고르기"><span class="art" id="toolArt"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="card colorcard">
+      <div class="pages" id="pages"></div>
+      <div class="extras">
+        <button class="picker" id="pickerBtn" aria-label="원하는 색 만들기"></button>
+        <button class="setsbtn" id="setsBtn" aria-label="컬러 세트 보기"><i style="background:#ff3b30"></i><i style="background:#ff9500"></i><i style="background:#ffcc00"></i><i style="background:#00c7be"></i><i style="background:#007aff"></i><i style="background:#af52de"></i></button>
+      </div>
+      <div class="dots" id="dots"></div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="paper" id="paper"><canvas id="paint"></canvas><canvas id="wet"></canvas><canvas id="lines"></canvas></div>
+    <div class="toast" id="toast"></div>
+  </main>
+
+  <nav class="nav">
+    <button class="nb" id="bErase" aria-label="지우개" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4a1.5 1.5 0 0 1 0 2.1L11 19H7l-2.5-2.5a1.5 1.5 0 0 1 0-2.1l9-9.9a1.5 1.5 0 0 1 2 0z"/><path d="M9 9.5l5.5 5.5M11 19h9"/></svg></button>
+    <button class="nb" id="bUndo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg></button>
+    <button class="nb" id="bRedo" aria-label="다시 하기"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h4"/></svg></button>
+    <button class="nb" id="bFill" aria-label="채우기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 8 8-7 7a1.4 1.4 0 0 1-2 0l-6-6a1.4 1.4 0 0 1 0-2z"/><path d="M5 12h15"/><path d="M20.5 15.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/></svg></button>
+    <button class="nb hero" id="aTpl" aria-label="도안 고르기·사진 가져오기"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M7 16.5l3.5-4 3 3 2-2 2.5 3"/><circle cx="9" cy="8.8" r="1.6"/></svg></button>
+    <button class="nb go" id="bSave" aria-label="저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="pop toolpop" id="toolPop" hidden>
+  <div class="toolrow" id="toolRow"></div>
+  <div class="sizebox">
+    <canvas id="sizePrev"></canvas>
+    <div class="slider">
+      <button id="sMinus" aria-label="가늘게"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <input type="range" id="size" min="1" max="40" value="12" aria-label="굵기">
+      <button id="sPlus" aria-label="굵게"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+  </div>
+</div>
+<div class="pop setspop" id="setsPop" hidden>
+  <div class="pophead"><h3>컬러 세트</h3><button class="x" data-closepop aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="setList"></div>
+</div>
+<div class="pop wheelpop" id="wheelPop" hidden>
+  <div class="pophead" style="margin:0"><h3>원하는 색 만들기</h3><button class="x" data-closepop aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="wheelwrap" id="wheelWrap"><canvas id="wheel"></canvas><div class="knob" id="knob"></div></div>
+  <input type="range" class="bright" id="bright" min="15" max="100" value="100" aria-label="밝기">
+  <div class="wheelfoot"><div class="swatchbig" id="wheelPrev"></div><span class="sizeval" style="text-align:left">막대로 밝기 조절</span><button class="btn go" id="wheelOk">이 색 쓰기</button></div>
+</div>
+
+<div class="ov" id="ovTpl" hidden><div class="box">
+  <h2>어떤 그림을 색칠할까요?</h2>
+  <div id="mine" hidden><h3 class="tplhead" style="margin-top:0">내 그림 · 이어서 칠하기</h3><div class="mine" id="mineList"></div></div>
+  <button class="photocard" id="aPhoto"><span class="pci"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>사진·그림 가져오기</b><small>사진은 선을 따고, 색칠 도안은 선을 그대로 써요</small></span></button>
+  <div class="tpls" id="tpls"></div>
+  <div class="btns" style="justify-content:space-between"><button class="btn danger" id="aClear"><span id="clearTxt">지금 그림 색칠 지우기</span></button><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<div class="ov" id="ovPhoto" hidden><div class="box">
+  <h2>사진으로 도안 만들기</h2>
+  <div class="seg" id="pmode"><button data-m="gray" aria-pressed="true">흑백 그림</button><button data-m="photo" aria-pressed="false">사진 → 선 따기</button><button data-m="ink" aria-pressed="false">그림 선 그대로</button></div>
+  <p id="pmodeHint"></p>
+  <div class="pvwrap"><canvas class="prev" id="pv"></canvas><div class="busy" id="pvBusy" hidden>도안 만드는 중…</div></div>
+  <div class="row"><label for="lvl" id="lvlLabel">세밀함</label><input type="range" id="lvl" min="1" max="5" value="3"></div>
+  <div class="row"><label for="thk" id="thkLabel">선 굵기</label><input type="range" id="thk" min="1" max="4" value="2"></div>
+  <div class="btns"><button class="btn" id="pvOther">다른 사진</button><button class="btn" data-close>취소</button><button class="btn go" id="pvGo">이걸로 색칠하기</button></div>
+</div></div>
+
+<div class="ov" id="ovSave" hidden><div class="box">
+  <h2>멋진 그림 완성!</h2>
+  <p id="saveMsg" class="savemsg"></p>
+  <p>그림을 길게 눌러서 휴대폰 사진첩에도 저장할 수 있어요.</p>
+  <img class="saved" id="savedImg" alt="완성한 그림">
+  <div class="btns"><a class="btn" id="dlBtn" hidden>사진으로 내려받기</a><button class="btn go" data-close>계속 색칠하기</button></div>
+</div></div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<script src="dogan.js?v=d8b6249b7b"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const paint = $('paint'), wet = $('wet'), lines = $('lines'), paper = $('paper'), stage = $('stage');
+const pc = paint.getContext('2d', {willReadFrequently:true}), lc = lines.getContext('2d', {willReadFrequently:true});
+let W = 1024, H = 1024, U = 1;
+
+const SETS = [
+  ['원색', ['#ff3b30','#ff9500','#ffd60a','#34c759','#00c7be','#007aff','#5e3bff','#ff2d92']],
+  ['파스텔', ['#ffb3ba','#ffd6a5','#fdffb6','#caffbf','#9bf6ff','#a0c4ff','#cdb4ff','#ffc6ff']],
+  ['자연', ['#2e7d32','#81c784','#c5e17a','#4fc3f7','#0277bd','#a1887f','#6d4c41','#f4a259']],
+  ['피부·머리', ['#ffe3cc','#f6c9a4','#e0a37a','#b97a55','#7a4a2e','#3b2a20','#f3d36b','#c0392b']],
+  ['흰·검정', ['#ffffff','#e5e5ea','#aeaeb2','#636366','#1c1c1e','#fff1d6','#d2b48c','#8b5a2b']]
+];
+let recent = SETS[0][1].slice();
+
+/* tool artwork: drawn upright, cut off at the bottom like a holder; the body takes the current colour */
+let gid = 0;
+function art(k, c){
+  const g = 'g' + (gid++);
+  const shade = `<linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>`;
+  const body = (x,y,w) => `<rect x="${x}" y="${y}" width="${w}" height="${150-y}" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="${150-y}" fill="url(#${g})"/>`;
+  const S = {
+    brush: `${body(17,70,14)}<rect x="15" y="50" width="18" height="22" rx="2" fill="#d4d6db"/><rect x="15" y="50" width="18" height="22" rx="2" fill="url(#${g})"/><path d="M15 50V24c0-3 2-6 4-8h10c2 2 4 5 4 8v26z" fill="#f4f1ea"/><path d="M19 16h10c1.5 1.5 3 3.5 3.6 6H15.4c.6-2.5 2-4.5 3.6-6z" fill="${c}"/>`,
+    soft: `<radialGradient id="${g}s"><stop offset="0" stop-color="${c}" stop-opacity=".45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="24" cy="20" r="14" fill="url(#${g}s)"/>${body(18,72,12)}<rect x="15.5" y="54" width="17" height="20" rx="2" fill="#d4d6db"/><rect x="15.5" y="54" width="17" height="20" rx="2" fill="url(#${g})"/><path d="M15.5 54V36c0-9 4-16 8.5-18 4.5 2 8.5 9 8.5 18v18z" fill="#f4f1ea"/><path d="M16.6 40c.6-9.5 3.8-16.5 7.4-18.6 3.6 2.1 6.8 9.1 7.4 18.6z" fill="${c}"/>`,
+    pencil: `${body(16,62,16)}<path d="M16 62h16l-8-38z" fill="#efd2a6"/><path d="M21 38.2h6L24 24z" fill="${c}"/><path d="M16 62h16l-8-38z" fill="url(#${g})"/>`,
+    crayon: `${body(14,42,20)}<rect x="14" y="56" width="20" height="60" fill="#fff" opacity=".55"/><path d="M14 64h20M14 108h20" stroke="${c}" stroke-width="2"/><path d="M14 42h20l-5-20h-10z" fill="${c}"/><path d="M14 42h20l-5-20h-10z" fill="url(#${g})"/>`,
+    spray: `<rect x="11" y="52" width="26" height="98" rx="7" fill="#c9ced6"/><rect x="11" y="74" width="26" height="34" fill="${c}"/><rect x="11" y="52" width="26" height="98" rx="7" fill="url(#${g})"/><rect x="16" y="38" width="16" height="16" rx="3" fill="#8e959e"/><rect x="21" y="30" width="6" height="9" rx="1.5" fill="#636a73"/><g fill="${c}"><circle cx="34" cy="26" r="1.8"/><circle cx="39" cy="21" r="1.5"/><circle cx="37" cy="30" r="1.3"/><circle cx="42" cy="27" r="1.2"/></g>`,
+    rainbow: `<rect x="17" y="70" width="14" height="80" fill="#8e8e93"/><rect x="17" y="70" width="14" height="80" fill="url(#${g})"/><rect x="15" y="54" width="18" height="18" rx="2" fill="#d4d6db"/><linearGradient id="${g}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3b30"/><stop offset=".25" stop-color="#ffcc00"/><stop offset=".5" stop-color="#34c759"/><stop offset=".75" stop-color="#007aff"/><stop offset="1" stop-color="#af52de"/></linearGradient><path d="M15 54c0-14 4-26 9-36 5 10 9 22 9 36z" fill="url(#${g}r)"/>`,
+    water: `<rect x="18" y="74" width="12" height="76" fill="#c98a4b"/><rect x="18" y="74" width="12" height="76" fill="url(#${g})"/><rect x="16" y="58" width="16" height="18" rx="2" fill="#d4d6db"/><rect x="16" y="58" width="16" height="18" rx="2" fill="url(#${g})"/><path d="M16 58c0-16 3-28 8-40 5 12 8 24 8 40z" fill="#f4f1ea"/><path d="M18.6 40c1.4-8 3.2-15 5.4-22 2.2 7 4 14 5.4 22z" fill="${c}" opacity=".75"/><path d="M38 20c3 5 5 8 5 10.5a5 5 0 0 1-10 0c0-2.5 2-5.5 5-10.5z" fill="${c}" opacity=".6"/>`,
+    marker: `<rect x="13" y="58" width="22" height="92" rx="6" fill="#f2f2f5"/><rect x="13" y="58" width="22" height="92" rx="6" fill="url(#${g})"/><rect x="13" y="84" width="22" height="30" fill="${c}"/><rect x="16" y="44" width="16" height="16" rx="2" fill="#3a3a3c"/><path d="M18 44V32l12-10v22z" fill="${c}"/><path d="M18 44V32l12-10v22z" fill="url(#${g})"/>`,
+    glow: `<radialGradient id="${g}h"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="24" cy="26" r="22" fill="url(#${g}h)"/><rect x="15" y="56" width="18" height="94" rx="5" fill="#2c2c34"/><rect x="15" y="80" width="18" height="10" fill="${c}"/><rect x="15" y="56" width="18" height="94" rx="5" fill="url(#${g})"/><path d="M17 56l7-22 7 22z" fill="#fff"/><path d="M20.5 46l3.5-12 3.5 12z" fill="${c}"/>`
+  };
+  return `<svg viewBox="0 0 48 150" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><defs>${shade}</defs>${S[k]}</svg>`;
+}
+const TOOLS = [['brush','붓'],['soft','부드러운 붓'],['water','수채화 붓'],['marker','마카펜'],['pencil','연필'],['crayon','크레파스'],['spray','스프레이'],['rainbow','무지개 붓'],['glow','반짝펜']];
+let drawTool = 'crayon', mode = 'draw', color = '#ff3b30', size = 12, hue = 0;   // mode: draw | fill | eraser
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const activeTool = () => mode === 'draw' ? drawTool : mode;
+const widthPx = () => size * 1.8 * U;
+
+/* ---------- tool card + tool popover ---------- */
+function renderTool(){
+  $('toolArt').innerHTML = art(drawTool, color);
+  $('toolRow').innerHTML = TOOLS.map(([k,n]) => `<button class="tl" data-t="${k}" aria-label="${n}" aria-pressed="${k===drawTool && mode==='draw'}">${art(k, color)}<span>${n}</span></button>`).join('');
+  $('bErase').setAttribute('aria-pressed', mode === 'eraser');
+  $('bFill').setAttribute('aria-pressed', mode === 'fill');
+  drawPreview();
+}
+$('toolRow').addEventListener('click', e => { const b = e.target.closest('.tl'); if (!b) return; drawTool = b.dataset.t; mode = 'draw'; renderTool(); });
+$('toolCard').onclick = () => { if (mode !== 'draw'){ mode = 'draw'; renderTool(); } openPop('toolPop', $('toolCard')); };
+$('bErase').onclick = () => { mode = mode === 'eraser' ? 'draw' : 'eraser'; renderTool(); toast(mode === 'eraser' ? '지우개' : '그리기'); };
+$('bFill').onclick = () => { mode = mode === 'fill' ? 'draw' : 'fill'; renderTool(); toast(mode === 'fill' ? '채우기: 칸을 눌러 색을 부어요' : '그리기'); };
+$('size').oninput = () => { size = +$('size').value; drawPreview(); };
+$('sMinus').onclick = () => { $('size').value = size = Math.max(1, size - 2); drawPreview(); };
+$('sPlus').onclick = () => { $('size').value = size = Math.min(40, size + 2); drawPreview(); };
+function drawPreview(){
+  const cv = $('sizePrev'), r = cv.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(2, devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0,0,r.width,r.height);
+  const w = size * 1.8 * Math.min(1, r.height / 90), t = mode === 'draw' ? drawTool : 'brush';
+  let p = {x: 24, y: r.height/2}; hue = 0;
+  const wetTool = WET[t], buf = wetTool ? document.createElement('canvas') : null, bc = buf ? buf.getContext('2d') : c;
+  if (buf){ buf.width = cv.width; buf.height = cv.height; bc.scale(dpr, dpr); wetStart(); }
+  for (let x = 24; x <= r.width - 24; x += 3){ const q = {x, y: r.height/2 + Math.sin(x / 26) * (r.height/2 - w/2 - 6) * .5}; wetTool ? wetSeg(bc, p, q, t, w, null) : seg(c, p, q, t, w); p = q; }
+  if (buf){ c.setTransform(1,0,0,1,0,0); landWet(c, buf, t, w * dpr); }
+}
+
+/* ---------- colour card ---------- */
+const clockSvg = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#c7c7cc"/><path d="M8 4.5V8l2.4 1.6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+function renderPages(){
+  const all = [['최근', recent], ...SETS];
+  $('pages').innerHTML = all.map(([n,cs],pi) => `<div class="page" data-p="${pi}" aria-label="${n}">${cs.map(c => `<button class="chip" data-c="${c}" style="background:${c}" aria-label="${n} ${c}" aria-pressed="${c===color}"></button>`).join('')}</div>`).join('');
+  $('dots').innerHTML = all.map(([n],i) => `<button data-d="${i}" class="${i?'':'clock'}" aria-label="${n}">${i?'':clockSvg}</button>`).join('');
+  $('setList').innerHTML = all.map(([n,cs],i) => `<button class="set" data-s="${i}"><b>${n}</b><span class="mini">${cs.map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`).join('');
+  syncDots();
+}
+let curPage = 1;
+function goPage(i, smooth){ const p = $('pages'); p.scrollTo({left: i * p.clientWidth, behavior: smooth ? 'smooth' : 'auto'}); curPage = i; syncDots(); }
+function syncDots(){ document.querySelectorAll('#dots button').forEach((d,i) => d.setAttribute('aria-current', i === curPage)); document.querySelectorAll('.set').forEach((s,i) => s.setAttribute('aria-current', i === curPage)); }
+$('pages').addEventListener('scroll', () => { const p = $('pages'); const i = Math.round(p.scrollLeft / Math.max(1, p.clientWidth)); if (i !== curPage){ curPage = i; syncDots(); } }, {passive:true});
+$('dots').addEventListener('click', e => { const d = e.target.closest('[data-d]'); if (d) goPage(+d.dataset.d, true); });
+$('pages').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) pickColor(b.dataset.c, false); });
+$('pickerBtn').onclick = () => { openPop('wheelPop', $('pickerBtn')); initWheel(); };
+$('setsBtn').onclick = () => openPop('setsPop', $('setsBtn'));
+$('setList').addEventListener('click', e => { const s = e.target.closest('.set'); if (!s) return; closePops(); goPage(+s.dataset.s, true); });
+function pickColor(c, fromPicker){
+  color = c; if (mode === 'eraser') mode = 'draw';
+  if (!recent.includes(c) || fromPicker){ recent = [c, ...recent.filter(x => x !== c)].slice(0, 8); }
+  const keep = curPage; renderPages(); goPage(keep, false);
+  document.querySelector('.picker').style.setProperty('--pick', c);
+  renderTool();
+}
+
+/* ---------- popovers ---------- */
+const portrait = () => matchMedia('(orientation:portrait)').matches;
+function openPop(id, anchor){
+  closePops(); const p = $(id), r = anchor.getBoundingClientRect(); $('scrim').hidden = false; p.hidden = false;
+  if (id === 'wheelPop'){
+    const m = p.getBoundingClientRect();
+    p.style.right = 'auto'; p.style.width = '';
+    if (portrait()){ p.style.left = Math.max(8, (innerWidth - m.width) / 2) + 'px'; p.style.top = (r.bottom + 8) + 'px'; }
+    else { p.style.left = Math.max(8, r.left - m.width - 10) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - m.height - 8, r.top - 40)) + 'px'; }
+  } else if (portrait()){
+    p.style.left = '8px'; p.style.right = '8px'; p.style.width = 'auto'; p.style.top = (r.bottom + 8) + 'px';
+  } else {
+    const w = Math.min(460, r.left - 20); p.style.width = w + 'px'; p.style.left = (r.left - w - 10) + 'px'; p.style.right = 'auto'; p.style.top = r.top + 'px';
+  }
+  if (id === 'toolPop') drawPreview();
+}
+function closePops(){ ['toolPop','setsPop','wheelPop'].forEach(i => $(i).hidden = true); $('scrim').hidden = true; }
+$('scrim').addEventListener('pointerdown', closePops);
+document.querySelectorAll('[data-closepop]').forEach(b => b.onclick = closePops);
+
+/* ---------- colour wheel: hue around, softness toward the middle, brightness below ---------- */
+let wh = 0, ws = 1, wv = 1;
+const hsv = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)].map(x => Math.round(x * 255)); };
+const hex = rgb => '#' + rgb.map(x => x.toString(16).padStart(2, '0')).join('');
+function toHsv(h6){ const [r,g,b] = [1,3,5].map(i => parseInt(h6.slice(i,i+2),16) / 255), mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx]; }
+function initWheel(){ [wh, ws, wv] = toHsv(color); $('bright').value = Math.round(Math.max(.15, wv) * 100); drawWheel(); }
+function drawWheel(){
+  const cv = $('wheel'), box = $('wheelWrap').getBoundingClientRect(), n = Math.round(box.width * Math.min(2, devicePixelRatio || 1));
+  if (!n) return; cv.width = cv.height = n;
+  const c = cv.getContext('2d'), img = c.createImageData(n, n), d = img.data, R = n / 2, v = +$('bright').value / 100;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){
+    const dx = x - R, dy = y - R, r = Math.hypot(dx, dy) / R; if (r > 1) continue;
+    const [cr, cg, cb] = hsv((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, v), i = (y * n + x) * 4;
+    d[i] = cr; d[i+1] = cg; d[i+2] = cb; d[i+3] = 255;
+  }
+  c.putImageData(img, 0, 0); placeKnob();
+}
+function placeKnob(){
+  const w = $('wheelWrap').clientWidth, a = wh * Math.PI / 180, c = hex(hsv(wh, ws, +$('bright').value / 100));
+  $('knob').style.left = (w / 2 + Math.cos(a) * ws * w / 2) + 'px'; $('knob').style.top = (w / 2 + Math.sin(a) * ws * w / 2) + 'px';
+  $('knob').style.background = c; $('wheelPrev').style.background = c;
+  $('bright').style.background = `linear-gradient(90deg,#000,${hex(hsv(wh, ws, 1))})`;
+}
+function wheelAt(e){
+  const r = $('wheelWrap').getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+  wh = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; ws = Math.min(1, Math.hypot(dx, dy) / (r.width / 2)); placeKnob();
+}
+$('wheelWrap').addEventListener('pointerdown', e => { $('wheelWrap').setPointerCapture(e.pointerId); wheelAt(e); });
+$('wheelWrap').addEventListener('pointermove', e => { if (e.buttons) wheelAt(e); });
+$('bright').oninput = drawWheel;
+$('wheelOk').onclick = () => { pickColor(hex(hsv(wh, ws, +$('bright').value / 100)), true); closePops(); };
+
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500); }
+
+/* ---------- paper size: fills the free space; rotating keeps the drawing and letterboxes it ---------- */
+function stageBox(){ const r = stage.getBoundingClientRect(); return {w: Math.max(120, r.width), h: Math.max(120, r.height)}; }
+function fitPaper(){
+  const {w, h} = stageBox(), s = Math.min(w / W, h / H);
+  paper.style.width = Math.floor(W * s) + 'px'; paper.style.height = Math.floor(H * s) + 'px';
+}
+function setSize(w, h){ W = w; H = h; U = Math.min(W, H) / 1024; for (const c of [paint, wet, lines]){ c.width = W; c.height = H; } lineMask = null; fitPaper(); }
+function newPaper(){
+  const {w, h} = stageBox(), k = Math.sqrt(1200000 / (w * h));
+  setSize(Math.round(w * k), Math.round(h * k));
+  pc.fillStyle = '#fff'; pc.fillRect(0,0,W,H);
+}
+const ro = new ResizeObserver(() => { fitPaper(); if (!$('toolPop').hidden) closePops(); }); ro.observe(stage);
+
+/* ---------- undo / redo ---------- */
+const undo = [], redo = [];
+const snap = all => ({w: W, h: H, p: pc.getImageData(0,0,W,H), l: all ? lc.getImageData(0,0,W,H) : null, m: hiddenMask});
+function restore(u){ if (u.w !== W || u.h !== H) setSize(u.w, u.h); pc.putImageData(u.p,0,0); if (u.l){ lc.putImageData(u.l,0,0); hiddenMask = u.m; } lineMask = null; }
+function pushUndo(all){ undo.push(snap(all)); if (undo.length > 15) undo.shift(); redo.length = 0; navState(); }
+function navState(){ $('bUndo').disabled = !undo.length; $('bRedo').disabled = !redo.length; }
+$('bUndo').onclick = () => { const u = undo.pop(); if (!u) return; redo.push(snap(!!u.l)); restore(u); navState(); };
+$('bRedo').onclick = () => { const u = redo.pop(); if (!u) return; undo.push(snap(!!u.l)); restore(u); navState(); };
+
+/* ---------- drawing ---------- */
+function pos(e){ const r = paper.getBoundingClientRect(); return {x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height}; }
+function seg(c, a, b, t, w){
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  if (t === 'brush' || t === 'rainbow' || t === 'eraser'){
+    c.strokeStyle = t === 'eraser' ? '#ffffff' : t === 'rainbow' ? `hsl(${hue = (hue + 3) % 360} 95% 55%)` : color;
+    c.lineWidth = t === 'eraser' ? w * 1.6 : w;
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  } else if (t === 'pencil'){
+    const pa = pressA(); c.strokeStyle = color; c.globalAlpha = .85 * pa; c.lineWidth = Math.max(2, w * .3);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+    c.globalAlpha = .35 * pa; c.fillStyle = color;
+    for (let i = 0; i < 3; i++){ const k = rnd(); c.fillRect(a.x + (b.x-a.x)*k + (rnd()-.5)*w*.5, a.y + (b.y-a.y)*k + (rnd()-.5)*w*.5, 1.5, 1.5); }
+  } else if (t === 'crayon' || t === 'spray'){
+    const d = Math.hypot(b.x-a.x, b.y-a.y), steps = Math.max(1, d / 3), r = t === 'spray' ? w * 1.4 : w * .6, pa = pressA();
+    c.fillStyle = color;
+    for (let s = 0; s < steps; s++){
+      const cx = a.x + (b.x-a.x) * s / steps, cy = a.y + (b.y-a.y) * s / steps;
+      const n = t === 'spray' ? 6 : Math.max(3, Math.round(w * 1.2));
+      for (let i = 0; i < n; i++){
+        const ang = rnd() * 6.283, rr = Math.sqrt(rnd()) * r;
+        c.globalAlpha = (t === 'spray' ? .7 : .25 + rnd() * .5) * pa;
+        const sz = t === 'spray' ? 1.6 : 1 + rnd() * 2.2;
+        c.fillRect(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, sz, sz);
+      }
+    }
+  }
+  c.restore();
+}
+function star(c, p, r, col){
+  c.save(); c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = Math.max(1.5, r * .06); c.beginPath();
+  for (let i = 0; i < 10; i++){ const a = -Math.PI/2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; c.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); }
+  c.closePath(); c.fill(); c.stroke(); c.restore();
+}
+/* watercolour and marker: the stroke builds on its own wet layer, then sinks into the paper with multiply,
+   so overlapping colours mix (yellow over blue turns green) and a second pass gets deeper */
+/* soft brush (the "Photoshop soft round" feel, between the plain brush and watercolour): soft-edged dabs build up
+   on their own layer so one stroke never gets darker than its opacity, then it lands normally (no colour mixing);
+   a second stroke over the first deepens it. Pen pressure changes both size and how much paint each dab carries. */
+const WET = {water: {op: 1}, marker: {op: .72}, glow: {op: 1}, soft: {op: .82}};
+const wc = wet.getContext('2d');
+let wetRGB = [0,0,0], baseRGB = [0,0,0], under = null, wetDist = 0;
+const rgbOf = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
+let bb = null, sparkAt = 0, glowPts = [], glowSparks = [];
+function wetStart(){ baseRGB = rgbOf(color); wetRGB = baseRGB.slice(); wetDist = 0; bb = null; sparkAt = 0; glowPts = []; glowSparks = []; }
+function twinkle(c, x, y, r){
+  c.save(); c.fillStyle = '#fff'; c.strokeStyle = color; c.lineWidth = Math.max(1, r * .12); c.beginPath();
+  c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r);
+  c.closePath(); c.fill(); c.stroke(); c.restore();
+}
+// how a finished wet stroke lands on the paper
+function landWet(ctx, src, t, w){
+  if (t === 'glow'){
+    ctx.save(); ctx.filter = `blur(${(w * 1.1).toFixed(1)}px)`; ctx.drawImage(src, 0, 0); ctx.globalAlpha = .9; ctx.filter = `blur(${(w * .4).toFixed(1)}px)`; ctx.drawImage(src, 0, 0); ctx.restore();
+    ctx.drawImage(src, 0, 0); return;
+  }
+  ctx.save(); ctx.globalCompositeOperation = t === 'soft' ? 'source-over' : 'multiply'; ctx.globalAlpha = WET[t].op; ctx.drawImage(src, 0, 0); ctx.restore();
+}
+function wetSeg(c, a, b, t, w, sample){
+  if (t === 'glow'){
+    // neon line: coloured body, white-hot core, little twinkles thrown off as it moves; the halo is added when it lands
+    if (!glowPts.length) glowPts.push(a);
+    glowPts.push(b);
+    const d = Math.hypot(b.x - a.x, b.y - a.y); wetDist += d;
+    while (wetDist > sparkAt){
+      sparkAt += w * (2.2 + rnd() * 2.5);
+      const k = rnd(), nx = -(b.y - a.y) / (d || 1), ny = (b.x - a.x) / (d || 1), off = (rnd() - .5) * w * 2.6;
+      glowSparks.push([a.x + (b.x - a.x) * k + nx * off, a.y + (b.y - a.y) * k + ny * off, w * (.35 + rnd() * .45)]);
+    }
+    // redraw the whole stroke as one line so the white core stays continuous
+    c.save(); c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.restore();
+    c.save(); c.lineCap = c.lineJoin = 'round';
+    const line = () => { c.beginPath(); glowPts.forEach((q, i) => i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)); c.stroke(); };
+    c.strokeStyle = color; c.lineWidth = w * .75; line();
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = w * .28; line();
+    c.restore(); return;
+  }
+  if (t === 'soft'){
+    const d = Math.hypot(b.x - a.x, b.y - a.y), r = w * .75, step = Math.max(.8, r * .14), n = Math.max(1, Math.round(d / step)), flow = .16 * (.35 + .65 * pressA()), [R, G, B] = rgbOf(color);
+    c.save();
+    for (let k = 1; k <= n; k++){
+      const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${R},${G},${B},${flow})`); g.addColorStop(.45, `rgba(${R},${G},${B},${flow * .9})`); g.addColorStop(.8, `rgba(${R},${G},${B},${flow * .35})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    }
+    c.restore(); return;
+  }
+  if (t === 'marker'){
+    c.save(); c.strokeStyle = color; c.lineWidth = w * 1.1; c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.restore(); return;
+  }
+  const d = Math.hypot(b.x - a.x, b.y - a.y), step = Math.max(1, w * .06), n = Math.max(1, Math.ceil(d / step));
+  for (let k = 1; k <= n; k++){
+    const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n;
+    wetDist += d / n;
+    if (sample){ const s = sample(x, y); if (s && s[0] + s[1] + s[2] < 720){ for (let i = 0; i < 3; i++) wetRGB[i] += (s[i] - wetRGB[i]) * .07; } }
+    for (let i = 0; i < 3; i++) wetRGB[i] += (baseRGB[i] - wetRGB[i]) * .025;
+    const r = w * .8 * (.72 + rnd() * .56), jx = (rnd() - .5) * w * .22, jy = (rnd() - .5) * w * .22, [R, G, B] = wetRGB.map(Math.round);
+    if (!bb) bb = [x, y, x, y]; else { bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y); }
+    bb.r = Math.max(bb.r || 0, r);
+    // the brush slowly runs dry along a long stroke
+    c.globalAlpha = Math.max(.55, 1 - wetDist / (w * 60)) * pressA();
+    const g = c.createRadialGradient(x + jx, y + jy, 0, x + jx, y + jy, r);
+    g.addColorStop(0, `rgba(${R},${G},${B},.028)`); g.addColorStop(.6, `rgba(${R},${G},${B},.034)`); g.addColorStop(.86, `rgba(${R},${G},${B},.042)`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(x + jx, y + jy, r, 0, TAU); c.fill();
+    // now and then the wash bleeds a little wider
+    c.globalAlpha = 1;
+    if (rnd() < .03){ const rr = r * (1.3 + rnd() * .5), g2 = c.createRadialGradient(x, y, r * .4, x, y, rr); g2.addColorStop(0, `rgba(${R},${G},${B},.03)`); g2.addColorStop(1, `rgba(${R},${G},${B},0)`); c.fillStyle = g2; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill(); }
+  }
+}
+function sampleUnder(x, y){
+  if (!under) return null; const xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= under.width || yi >= under.height) return null;
+  const i = (yi * under.width + xi) * 4, d = under.data; return [d[i], d[i+1], d[i+2]];
+}
+let wetTool = null;
+/* when the brush lifts, the wash settles like real watercolour:
+   it seeps unevenly past its edge, pigment gathers in a darker rim, and the paper grain shows through */
+let noiseW = 0, noiseH = 0, lowN = null, grainN = null;
+function makeNoise(){
+  noiseW = W; noiseH = H;
+  const field = (cell, smooth) => {
+    const sw = Math.max(2, Math.ceil(W / cell)), sh = Math.max(2, Math.ceil(H / cell)), sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+    const sx = sc.getContext('2d'), id = sx.createImageData(sw, sh); for (let i = 0; i < sw * sh; i++){ const v = rnd() * 255; id.data[i*4] = id.data[i*4+1] = id.data[i*4+2] = v; id.data[i*4+3] = 255; } sx.putImageData(id, 0, 0);
+    const big = document.createElement('canvas'); big.width = W; big.height = H; const bx = big.getContext('2d', {willReadFrequently:true}); bx.imageSmoothingEnabled = smooth; bx.imageSmoothingQuality = 'high'; bx.drawImage(sc, 0, 0, W, H);
+    const d = bx.getImageData(0, 0, W, H).data, out = new Float32Array(W * H); for (let i = 0; i < W * H; i++) out[i] = d[i*4] / 255; return out;
+  };
+  const a = field(70, true), b = field(22, true); lowN = new Float32Array(W * H); for (let i = 0; i < W * H; i++) lowN[i] = a[i] * .65 + b[i] * .35;
+  grainN = field(4, true);
+}
+function blurred(x, y, w, h, r){
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const tc = t.getContext('2d', {willReadFrequently:true});
+  tc.filter = `blur(${Math.max(.5, r).toFixed(1)}px)`; tc.drawImage(wet, x, y, w, h, 0, 0, w, h); return tc.getImageData(0, 0, w, h).data;
+}
+function settleWatercolour(){
+  if (!bb) return;
+  if (noiseW !== W || noiseH !== H) makeNoise();
+  const pad = Math.ceil(bb.r * 1.8 + 8), x0 = Math.max(0, Math.floor(bb[0] - pad)), y0 = Math.max(0, Math.floor(bb[1] - pad));
+  const x1 = Math.min(W, Math.ceil(bb[2] + pad)), y1 = Math.min(H, Math.ceil(bb[3] + pad)), w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return;
+  const A = wc.getImageData(x0, y0, w, h), a = A.data, near = blurred(x0, y0, w, h, bb.r * .18), far = blurred(x0, y0, w, h, bb.r * .55);
+  let amax = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > amax) amax = a[i]; amax = Math.max(1, amax) / 255;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++){
+    const i = (yy * w + xx) * 4, gi = (y0 + yy) * W + x0 + xx, n = lowN[gi], g = grainN[gi];
+    const av = a[i+3] / 255 / amax, nv = near[i+3] / 255 / amax, fv = far[i+3] / 255 / amax;
+    const seep = Math.min(1, Math.max(0, (n - .35) / .4));                 // the wash creeps further where the paper is "wetter"
+    const field = Math.max(nv, fv * seep * 1.2);
+    const t = Math.min(1, Math.max(0, (field - .1) / .2)), shape = t * t * (3 - 2 * t);   // irregular but defined edge, not a glow
+    const dens = .45 + .55 * Math.min(1, nv * 1.15) * (.85 + n * .3);       // uneven pigment inside
+    const rim = Math.min(1, Math.max(0, (.62 - fv) * 2.1));                 // pigment gathers along the drying edge
+    let out = shape * (dens * .8 + rim * .38) * (.93 + (g - .5) * .18);
+    out = Math.min(1, Math.max(0, out)) * amax;
+    const src = a[i+3] > 8 ? a : far;
+    a[i] = src[i]; a[i+1] = src[i+1]; a[i+2] = src[i+2]; a[i+3] = Math.round(out * 255);
+  }
+  wc.clearRect(x0, y0, w, h); wc.putImageData(A, x0, y0);
+}
+function wetCommit(){
+  if (!wetTool) return;
+  if (wetTool === 'water') settleWatercolour();
+  landWet(pc, wet, wetTool, wetTool === 'glow' ? glowW : widthPx());
+  wc.clearRect(0, 0, W, H); wetTool = null; wet.style.filter = 'none'; wet.style.mixBlendMode = 'multiply';
+}
+
+/* pen pressure (S Pen, Apple Pencil, Wacom): a light touch draws thin and pale, pressing harder draws thick and deep.
+   Fingers and mice report no real pressure, so they keep the normal width. */
+let last = null, drawing = false, strokeId = null, penP = .5, penToast = false, glowW = 0;
+const isPen = e => e.pointerType === 'pen' && e.pressure > 0;
+function readPressure(e, first){ if (!isPen(e)) return; penP = first ? e.pressure : penP * .55 + e.pressure * .45; }
+const pressW = () => strokeId !== null && penOn ? Math.min(1.9, Math.max(.22, .2 + 1.6 * penP)) : 1;   // 0.5 (an ordinary press) = normal width
+const pressA = () => strokeId !== null && penOn ? Math.min(1, Math.max(.3, .3 + 1.4 * penP)) : 1;
+let penOn = false;
+paper.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (drawing) return;                                   // a palm or second finger landing mid-stroke is ignored
+  if (e.pointerType === 'touch' && performance.now() - lastPenAt < 1500) return;   // palm resting while the pen is in use
+  try { paper.setPointerCapture(e.pointerId); } catch (_) {}
+  const p = pos(e), t = activeTool();
+  if (t === 'fill'){ floodFill(p.x|0, p.y|0, color); return; }
+  penOn = isPen(e); if (penOn){ lastPenAt = performance.now(); if (!penToast){ penToast = true; toast('펜 필압이 켜졌어요: 살살 누르면 가늘게'); } }
+  readPressure(e, true);
+  pushUndo(false);
+  drawing = true; last = p; strokeId = e.pointerId;
+  if (WET[t]){ wetTool = t; wet.style.opacity = WET[t].op; glowW = widthPx() * pressW(); if (t === 'soft') wet.style.mixBlendMode = 'normal';
+    if (t === 'glow'){ const k = paper.clientWidth / W; wet.style.mixBlendMode = 'normal'; wet.style.filter = `drop-shadow(0 0 ${Math.max(2, glowW * k * .9).toFixed(1)}px ${color})`; } under = undo[undo.length - 1].p; wetStart(); wetSeg(wc, p, {x:p.x + .1, y:p.y + .1}, t, glowW, sampleUnder); return; }
+  seg(pc, p, {x:p.x + .1, y:p.y + .1}, t, widthPx() * pressW());
+});
+let lastPenAt = -1e9;
+paper.addEventListener('pointermove', e => {
+  if (e.pointerType === 'pen') lastPenAt = performance.now();
+  if (!drawing || e.pointerId !== strokeId) return;
+  const t = activeTool(), co = e.getCoalescedEvents ? e.getCoalescedEvents() : [], evs = co.length ? co : [e];
+  for (const ev of evs){
+    readPressure(ev, false); const p = pos(ev), w = widthPx() * pressW();
+    if (wetTool) wetSeg(wc, last, p, wetTool, wetTool === 'glow' ? glowW : w, sampleUnder); else seg(pc, last, p, t, w);
+    last = p;
+  }
+});
+const end = e => { if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; };
+paper.addEventListener('pointerup', end); paper.addEventListener('pointercancel', end);
+function setTool(t){ mode = t === 'fill' ? 'fill' : 'draw'; renderTool(); }
+
+/* ---------- flood fill bounded by the black lines ---------- */
+let lineMask = null;
+function dilate(m, times){
+  for (let k = 0; k < times; k++){
+    const n = m.slice();
+    for (let y = 1; y < H-1; y++) for (let x = 1; x < W-1; x++){ const i = y*W+x; if (!m[i] && (m[i-1]||m[i+1]||m[i-W]||m[i+W])) n[i] = 1; }
+    m = n;
+  }
+  return m;
+}
+let hiddenMask = null;   // invisible fill walls under a black-and-white picture
+function getMask(){
+  if (lineMask) return lineMask;
+  if (hiddenMask && hiddenMask.length === W * H) return lineMask = hiddenMask;
+  const d = lc.getImageData(0,0,W,H).data, m = new Uint8Array(W*H);
+  for (let i = 0; i < W*H; i++) m[i] = d[i*4+3] > 90 ? 1 : 0;
+  return lineMask = dilate(m, 2);   // thicker walls so small breaks in a line don't leak
+}
+function floodFill(x, y, hex){
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const m = getMask(); if (m[y*W+x]) { toast('선 안쪽을 눌러 주세요'); return; }
+  pushUndo(false);
+  const img = pc.getImageData(0,0,W,H), d = img.data, T = W*H;
+  const rr = parseInt(hex.slice(1,3),16), gg = parseInt(hex.slice(3,5),16), bb = parseInt(hex.slice(5,7),16);
+  const put = i => { d[i*4] = rr; d[i*4+1] = gg; d[i*4+2] = bb; d[i*4+3] = 255; };
+  const seen = new Uint8Array(T), stack = [y*W+x]; seen[y*W+x] = 1; let edge = [];
+  while (stack.length){
+    const i = stack.pop(); put(i); const px = i % W;
+    for (const j of [px > 0 ? i-1 : -1, px < W-1 ? i+1 : -1, i-W, i+W]){
+      if (j < 0 || j >= T || seen[j]) continue;
+      if (m[j]) { seen[j] = 2; edge.push(j); } else { seen[j] = 1; stack.push(j); }
+    }
+  }
+  // paint a little under the line so no white halo shows at its soft edges
+  for (let k = 0; k < 6 && edge.length; k++){
+    const next = [];
+    for (const i of edge){ put(i); const px = i % W; for (const j of [px>0?i-1:-1, px<W-1?i+1:-1, i-W, i+W]) if (j >= 0 && j < T && m[j] && !seen[j]) { seen[j] = 2; next.push(j); } }
+    edge = next;
+  }
+  pc.putImageData(img,0,0);
+}
+
+/* ---------- coloring pages: 53 line drawings from dogan.js (window.DOGAN), plus a blank sheet ---------- */
+const TAU = Math.PI * 2;
+const TEMPLATES = [{name:'빈 도화지'}, ...(window.DOGAN || [])];
+const tplImg = t => t.img || (t.img = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = t.src; }));
+let tplBusy = false;
+async function loadTemplate(t){
+  if (!t.src){ pushUndo(true); newPaper(); lineMask = null; hiddenMask = null; curId = null; curName = t.name; return; }
+  const im = await tplImg(t);
+  pushUndo(true); curId = null; curName = t.name;
+  // paper takes the drawing's own shape with a small white margin; dark pixels become the line layer
+  const m = Math.round(Math.max(im.width, im.height) * .03);
+  setSize(im.width + m * 2, im.height + m * 2);
+  pc.fillStyle = '#fff'; pc.fillRect(0, 0, W, H);
+  const tmp = document.createElement('canvas'); tmp.width = im.width; tmp.height = im.height;
+  const tc = tmp.getContext('2d', {willReadFrequently:true}); tc.fillStyle = '#fff'; tc.fillRect(0, 0, im.width, im.height); tc.drawImage(im, 0, 0);
+  const id = tc.getImageData(0, 0, im.width, im.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4){ const a = 255 - (.299 * d[i] + .587 * d[i+1] + .114 * d[i+2]); d[i] = d[i+1] = d[i+2] = 17; d[i+3] = a < 24 ? 0 : Math.min(255, a * 1.15); }
+  lc.clearRect(0, 0, W, H); lc.putImageData(id, m, m); lineMask = null; hiddenMask = null;
+}
+{
+  let lastCat = null;
+  $('tpls').innerHTML = TEMPLATES.map((t, i) => {
+    const head = t.cat && t.cat !== lastCat ? `<h3 class="tplhead">${t.cat}</h3>` : ''; lastCat = t.cat || lastCat;
+    return head + `<button class="tpl" data-i="${i}">${t.th ? `<img src="${t.th}" alt="" loading="lazy" decoding="async">` : '<span class="blankth"></span>'}<span>${t.name}</span></button>`;
+  }).join('');
+}
+$('tpls').addEventListener('click', async e => {
+  const b = e.target.closest('.tpl'); if (!b || tplBusy) return;
+  const t = TEMPLATES[+b.dataset.i]; tplBusy = true;
+  try { await loadTemplate(t); close('ovTpl'); undo.splice(0, undo.length - 1); navState(); toast(t.name + ' 도안이에요'); }
+  catch (err) { toast('도안을 불러오지 못했어요'); }
+  finally { tplBusy = false; }
+});
+
+/* ---------- picture to coloring page ----------
+   photo mode: edge-preserving smoothing -> colour regions (k-means) -> tidy and merge tiny regions -> smooth outlines between regions
+   line-art mode: the picture already is a coloring page, so keep its own dark lines (anti-aliased) instead of tracing them twice */
+let PW = 0, PH = 0, srcCanvas = null, artData = null, pmode = 'photo';
+function photoSize(){ const {w, h} = stageBox(), k = Math.sqrt(1600000 / (w * h)); return [Math.round(w * k), Math.round(h * k)]; }
+function fitInto(img, w, h, margin){
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', {willReadFrequently:true});
+  c.fillStyle = '#fff'; c.fillRect(0,0,w,h); c.imageSmoothingQuality = 'high';
+  const s = Math.min(w / img.width, h / img.height) * margin, iw = img.width * s, ih = img.height * s;
+  c.drawImage(img, (w-iw)/2, (h-ih)/2, iw, ih); return cv;
+}
+function looksLikeLineArt(img){
+  const cv = fitInto(img, 300, 300, 1), d = cv.getContext('2d').getImageData(0,0,300,300).data;
+  let white = 0, dark = 0, colour = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4){ const r = d[i], g = d[i+1], b = d[i+2], l = .299*r + .587*g + .114*b; n++; if (l > 215) white++; else if (l < 110) dark++; if (Math.max(r,g,b) - Math.min(r,g,b) > 60) colour++; }
+  return white / n > .6 && colour / n < .08;
+}
+function boxBlurA(src, w, h, r){
+  const tmp = new Float32Array(w*h), out = new Float32Array(w*h), k = 2*r+1;
+  for (let y = 0; y < h; y++){ let s = 0; const o = y*w; for (let x = -r; x <= r; x++) s += src[o + Math.min(w-1, Math.max(0,x))];
+    for (let x = 0; x < w; x++){ tmp[o+x] = s / k; s += src[o + Math.min(w-1, x+r+1)] - src[o + Math.max(0, x-r)]; } }
+  for (let x = 0; x < w; x++){ let s = 0; for (let y = -r; y <= r; y++) s += tmp[Math.min(h-1, Math.max(0,y))*w + x];
+    for (let y = 0; y < h; y++){ out[y*w+x] = s / k; s += tmp[Math.min(h-1, y+r+1)*w + x] - tmp[Math.max(0, y-r)*w + x]; } }
+  return out;
+}
+// ---- photo mode ----
+function segment(level){
+  const long = 640, s = long / Math.max(PW, PH), w = Math.round(PW * s), h = Math.round(PH * s), N = w * h;
+  const small = document.createElement('canvas'); small.width = w; small.height = h; const sc = small.getContext('2d', {willReadFrequently:true});
+  sc.imageSmoothingQuality = 'high'; sc.drawImage(srcCanvas, 0, 0, w, h);
+  const d = sc.getImageData(0,0,w,h).data;
+  // opponent colour space: lightness weighs most, hue differences still separate regions
+  let L = new Float32Array(N), A = new Float32Array(N), B = new Float32Array(N);
+  for (let i = 0; i < N; i++){ const r = d[i*4], g = d[i*4+1], b = d[i*4+2]; L[i] = .299*r + .587*g + .114*b; A[i] = (r - g) * .8; B[i] = ((r + g) / 2 - b) * .8; }
+  // edge-preserving smoothing (bilateral, two passes)
+  for (let pass = 0; pass < 2; pass++){
+    const L2 = new Float32Array(N), A2 = new Float32Array(N), B2 = new Float32Array(N), R = 2, sr = 2 * 28 * 28;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+      const i = y*w+x; let sw = 0, sl = 0, sa = 0, sb = 0;
+      for (let dy = -R; dy <= R; dy += 1) { const yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (let dx = -R; dx <= R; dx += 1) { const xx = x + dx; if (xx < 0 || xx >= w) continue; const j = yy*w+xx;
+          const dl = L[j]-L[i], da = A[j]-A[i], db = B[j]-B[i], wt = Math.exp(-(dl*dl + da*da + db*db) / sr - (dx*dx + dy*dy) / 18);
+          sw += wt; sl += wt*L[j]; sa += wt*A[j]; sb += wt*B[j]; } }
+      L2[i] = sl/sw; A2[i] = sa/sw; B2[i] = sb/sw;
+    }
+    L = L2; A = A2; B = B2;
+  }
+  // k-means on a sample, then label every pixel
+  const K = [5,7,9,12,16][level-1], cl = [], ca = [], cb = [];
+  for (let k = 0; k < K; k++){ const i = Math.floor((k + .5) / K * N * .999); cl.push(L[i]); ca.push(A[i]); cb.push(B[i]); }
+  const sortIdx = Array.from({length: N}, (_, i) => i).filter(i => i % 5 === 0).sort((p, q) => L[p] - L[q]);
+  for (let k = 0; k < K; k++){ const i = sortIdx[Math.floor((k + .5) / K * sortIdx.length)]; cl[k] = L[i]; ca[k] = A[i]; cb[k] = B[i]; }
+  const lab = new Int32Array(N);
+  const nearest = i => { let best = 0, bd = 1e18; for (let k = 0; k < K; k++){ const dl = L[i]-cl[k], da = A[i]-ca[k], db = B[i]-cb[k], dd = dl*dl + da*da + db*db; if (dd < bd){ bd = dd; best = k; } } return best; };
+  for (let it = 0; it < 8; it++){
+    const sl = new Float64Array(K), sa = new Float64Array(K), sb = new Float64Array(K), cnt = new Float64Array(K);
+    for (const i of sortIdx){ const k = nearest(i); sl[k] += L[i]; sa[k] += A[i]; sb[k] += B[i]; cnt[k]++; }
+    for (let k = 0; k < K; k++) if (cnt[k]){ cl[k] = sl[k]/cnt[k]; ca[k] = sa[k]/cnt[k]; cb[k] = sb[k]/cnt[k]; }
+  }
+  for (let i = 0; i < N; i++) lab[i] = nearest(i);
+  // majority filter removes speckle
+  for (let pass = 0; pass < 2; pass++){
+    const out = new Int32Array(N), votes = new Int32Array(K);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+      votes.fill(0); let best = lab[y*w+x], bv = 0;
+      for (let dy = -2; dy <= 2; dy++){ const yy = Math.min(h-1, Math.max(0, y+dy)); for (let dx = -2; dx <= 2; dx++){ const xx = Math.min(w-1, Math.max(0, x+dx)), v = ++votes[lab[yy*w+xx]]; if (v > bv){ bv = v; best = lab[yy*w+xx]; } } }
+      out[y*w+x] = best;
+    }
+    lab.set(out);
+  }
+  // connected regions; fold small ones into their most-shared neighbour
+  const minArea = Math.round(N * [.006,.0035,.002,.0011,.0006][level-1]);
+  for (let round = 0; round < 4; round++){
+    const reg = new Int32Array(N).fill(-1), sizes = [], st = [];
+    for (let s0 = 0; s0 < N; s0++){ if (reg[s0] >= 0) continue; const id = sizes.length; let n = 0; reg[s0] = id; st.push(s0);
+      while (st.length){ const i = st.pop(); n++; const x = i % w; for (const j of [x>0?i-1:-1, x<w-1?i+1:-1, i-w, i+w]) if (j >= 0 && j < N && reg[j] < 0 && lab[j] === lab[s0]){ reg[j] = id; st.push(j); } }
+      sizes.push(n); }
+    let changed = false; const repl = new Map();
+    for (let i = 0; i < N; i++){ const id = reg[i]; if (sizes[id] >= minArea) continue;
+      if (!repl.has(id)) repl.set(id, new Map());
+      const x = i % w; for (const j of [x>0?i-1:-1, x<w-1?i+1:-1, i-w, i+w]) if (j >= 0 && j < N && reg[j] !== id){ const m = repl.get(id); m.set(lab[j], (m.get(lab[j]) || 0) + 1); } }
+    const to = new Map(); for (const [id, m] of repl){ let bl = -1, bc = 0; for (const [l, c] of m) if (c > bc){ bc = c; bl = l; } if (bl >= 0) to.set(id, bl); }
+    for (let i = 0; i < N; i++){ const t = to.get(reg[i]); if (t !== undefined && t !== lab[i]){ lab[i] = t; changed = true; } }
+    if (!changed) break;
+  }
+  // outlines between regions, at the small size
+  const edge = new Uint8ClampedArray(N * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const i = y*w+x;
+    if ((x < w-1 && lab[i] !== lab[i+1]) || (y < h-1 && lab[i] !== lab[i+w])) edge[i*4+3] = 255; }
+  const ec = document.createElement('canvas'); ec.width = w; ec.height = h; ec.getContext('2d').putImageData(new ImageData(edge, w, h), 0, 0);
+  return ec;
+}
+function photoLines(level, thick){
+  const ec = segment(level);
+  const big = document.createElement('canvas'); big.width = PW; big.height = PH; const bc = big.getContext('2d', {willReadFrequently:true});
+  bc.imageSmoothingEnabled = true; bc.imageSmoothingQuality = 'high'; bc.drawImage(ec, 0, 0, PW, PH);
+  const d = bc.getImageData(0,0,PW,PH).data, a = new Float32Array(PW*PH);
+  for (let i = 0; i < PW*PH; i++) a[i] = d[i*4+3] / 255;
+  const sm = boxBlurA(boxBlurA(a, PW, PH, 2), PW, PH, 1);
+  // threshold the softened trace into an even, round-ended line; lower threshold = thicker line
+  const lo = [.32,.22,.14,.08][thick-1], hi = lo + .1;
+  return toImage(sm, v => Math.min(1, Math.max(0, (v - lo) / (hi - lo))));
+}
+// ---- line-art mode ----
+function inkLines(level, thick){
+  const c = srcCanvas.getContext('2d', {willReadFrequently:true}), d = c.getImageData(0,0,PW,PH).data, N = PW*PH;
+  let g = new Float32Array(N); const hist = new Float64Array(256);
+  for (let i = 0; i < N; i++){ const l = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2]; g[i] = l; hist[l|0]++; }
+  // Otsu threshold between ink and paper
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, best = 0, T = 128; for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best){ best = v; T = t; } }
+  T = Math.min(235, Math.max(60, T + (level - 3) * 18));
+  let ink = new Float32Array(N); for (let i = 0; i < N; i++) ink[i] = Math.min(1, Math.max(0, (T + 22 - g[i]) / 44));
+  // drop tiny specks (scan dust, JPEG noise)
+  const seen = new Uint8Array(N), st = [], comp = [], minSize = [60,35,20,10,4][level-1];
+  for (let s0 = 0; s0 < N; s0++){ if (seen[s0] || ink[s0] < .5) continue; comp.length = 0; st.push(s0); seen[s0] = 1;
+    while (st.length){ const i = st.pop(); comp.push(i); const x = i % PW; for (const j of [x>0?i-1:-1, x<PW-1?i+1:-1, i-PW, i+PW]) if (j >= 0 && j < N && !seen[j] && ink[j] >= .5){ seen[j] = 1; st.push(j); } }
+    if (comp.length < minSize) for (const i of comp) ink[i] = 0; }
+  for (let k = 1; k < thick; k++){ const n = ink.slice(); for (let y = 1; y < PH-1; y++) for (let x = 1; x < PW-1; x++){ const i = y*PW+x; n[i] = Math.max(ink[i], ink[i-1], ink[i+1], ink[i-PW], ink[i+PW]); } ink = n; }
+  return toImage(ink, v => v);
+}
+function toImage(arr, f){ const out = new ImageData(PW, PH); for (let i = 0; i < PW*PH; i++){ const v = f(arr[i]); if (v > 0) out.data[i*4+3] = Math.round(v * 255); } return out; }
+
+// ---- black-and-white picture mode: the photo becomes a soft pencil-style drawing to colour over ----
+let grayBase = null;
+function grayPicture(feel, opacity){
+  const N = PW * PH;
+  if (!grayBase){
+    const d = srcCanvas.getContext('2d', {willReadFrequently:true}).getImageData(0,0,PW,PH).data, g = new Float32Array(N), hist = new Uint32Array(256);
+    for (let i = 0; i < N; i++){ const l = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2]; g[i] = l; hist[l|0]++; }
+    // gentle auto-contrast so dim phone photos still read
+    let lo = 0, hi = 255, acc = 0; for (let t = 0; t < 256; t++){ acc += hist[t]; if (acc > N * .01){ lo = t; break; } }
+    acc = 0; for (let t = 255; t >= 0; t--){ acc += hist[t]; if (acc > N * .01){ hi = t; break; } }
+    for (let i = 0; i < N; i++) g[i] = Math.min(255, Math.max(0, (g[i] - lo) * 255 / Math.max(1, hi - lo)));
+    // pencil sketch: colour-dodge the image with its blurred negative
+    const inv = new Float32Array(N); for (let i = 0; i < N; i++) inv[i] = 255 - g[i];
+    const r = Math.max(4, Math.round(Math.min(PW, PH) / 90)), b = boxBlurA(boxBlurA(boxBlurA(inv, PW, PH, r), PW, PH, r), PW, PH, r);
+    const sk = new Float32Array(N); for (let i = 0; i < N; i++) sk[i] = Math.min(255, g[i] * 255 / Math.max(1, 255 - b[i]));
+    grayBase = {g, sk};
+  }
+  const k = [0, .3, .55, .8, 1][feel - 1], op = opacity / 100, out = new ImageData(PW, PH);
+  for (let i = 0; i < N; i++){ const v = grayBase.g[i] * (1 - k) + grayBase.sk[i] * k; out.data[i*4+3] = Math.round((1 - v / 255) * op * 255); }
+  return out;
+}
+const MODES = {
+  gray:  {l1: '스케치', l2: '진하기', r2: [10, 100, 5], v: [3, 80], hint: () => '사진을 흑백 그림으로 바꿨어요. 칠하면 명암이 비쳐 보여요. 진하기로 흐리게 할 수 있어요.'},
+  photo: {l1: '세밀함', l2: '선 굵기', r2: [1, 4, 1], v: [3, 2], hint: () => '사진의 색 덩어리를 나눠 깔끔한 선으로 바꿨어요.'},
+  ink:   {l1: '선 진하기', l2: '선 굵기', r2: [1, 4, 1], v: [3, 2], hint: () => srcIsInk ? '이미 색칠 도안이라 원래 선을 그대로 살렸어요.' : '사진이라면 "흑백 그림"이 더 잘 어울려요.'}
+};
+let srcIsInk = false;
+function renderPreview(){
+  $('pvBusy').hidden = false;
+  setTimeout(() => {
+    MODES[pmode].v = [+$('lvl').value, +$('thk').value];
+    artData = pmode === 'gray' ? grayPicture(+$('lvl').value, +$('thk').value) : pmode === 'ink' ? inkLines(+$('lvl').value, +$('thk').value) : photoLines(+$('lvl').value, +$('thk').value);
+    const c = $('pv').getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0,0,PW,PH);
+    const tmp = document.createElement('canvas'); tmp.width = PW; tmp.height = PH; tmp.getContext('2d').putImageData(artData,0,0); c.drawImage(tmp,0,0);
+    $('pvBusy').hidden = true;
+  }, 30);
+}
+function setPMode(m){
+  pmode = m; const M = MODES[m];
+  document.querySelectorAll('#pmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('lvlLabel').textContent = M.l1; $('thkLabel').textContent = M.l2; $('pmodeHint').textContent = M.hint();
+  const t = $('thk'); [t.min, t.max, t.step] = M.r2; $('lvl').value = M.v[0]; t.value = M.v[1];
+  renderPreview();
+}
+$('pmode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setPMode(b.dataset.m); });
+let pvT; const schedule = () => { clearTimeout(pvT); pvT = setTimeout(renderPreview, 120); };
+$('lvl').oninput = schedule; $('thk').oninput = schedule;
+$('file').onchange = () => {
+  const f = $('file').files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    [PW, PH] = photoSize(); srcCanvas = fitInto(img, PW, PH, .96); $('pv').width = PW; $('pv').height = PH;
+    const ink = looksLikeLineArt(img); URL.revokeObjectURL(url);
+    srcIsInk = ink; grayBase = null; close('ovTpl'); open('ovPhoto'); setPMode(ink ? 'ink' : 'gray');
+  };
+  img.onerror = () => toast('이 파일은 열 수 없어요');
+  img.src = url; $('file').value = '';
+};
+$('aPhoto').onclick = $('pvOther').onclick = () => $('file').click();
+$('pvGo').onclick = () => {
+  if (!artData) return;
+  pushUndo(true);
+  let walls = null;
+  if (pmode === 'gray'){   // trace the shapes once, invisibly, so the paint bucket still stops at edges
+    const traced = photoLines(3, 2).data; walls = new Uint8Array(PW * PH);
+    for (let i = 0; i < PW * PH; i++) walls[i] = traced[i*4+3] > 90 ? 1 : 0;
+  }
+  setSize(PW, PH);
+  pc.fillStyle = '#fff'; pc.fillRect(0,0,W,H); lc.putImageData(artData,0,0); lineMask = null;
+  hiddenMask = walls ? dilate(walls, 2) : null; curId = null; curName = '사진 도안';
+  close('ovPhoto'); if (pmode === 'gray'){ mode = 'draw'; drawTool = 'brush'; renderTool(); toast('흑백 그림 위에 색칠해 보세요'); } else { setTool('fill'); toast('도안 완성! 색칠해 볼까요?'); }
+};
+
+/* ---------- sheets, clear, save ---------- */
+function open(id){ $(id).hidden = false; }
+function close(id){ $(id).hidden = true; }
+document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) o.hidden = true; }));
+$('aTpl').onclick = () => { open('ovTpl'); renderMine(); };
+let clearArm = 0;
+$('aClear').onclick = () => {
+  if (Date.now() - clearArm > 2500){ clearArm = Date.now(); $('clearTxt').textContent = '한 번 더 누르면 지워져요'; setTimeout(() => $('clearTxt').textContent = '지금 그림 색칠 지우기', 2500); return; }
+  clearArm = 0; $('clearTxt').textContent = '지금 그림 색칠 지우기'; close('ovTpl'); pushUndo(false); pc.fillStyle = '#fff'; pc.fillRect(0,0,W,H); toast('깨끗해졌어요');
+};
+/* ---------- my drawings: save now, carry on colouring later ----------
+   On claude.ai each person's drawings go to their own private space (db rows + image assets), so they follow
+   the account to another device. Anywhere else (a downloaded copy) they stay in this browser (IndexedDB).
+   A save keeps the paint layer, the line layer and the invisible fill walls, so a drawing reopens exactly as it was. */
+let curId = null, curName = '빈 도화지', saving = false;
+const canvasBlob = cv => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png'));
+function maskCanvas(m){ const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), id = c.createImageData(W, H); for (let i = 0; i < m.length; i++) if (m[i]) id.data[i*4+3] = 255; c.putImageData(id, 0, 0); return cv; }
+function thumbURL(){
+  const k = 240 / Math.max(W, H), cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(paint, 0, 0, cv.width, cv.height); c.drawImage(lines, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', .8);
+}
+async function snapshotRec(){
+  return {name: curName, w: W, h: H, updatedAt: Date.now(), thumb: thumbURL(), paint: await canvasBlob(paint), lines: await canvasBlob(lines),
+          mask: hiddenMask && hiddenMask.length === W * H ? await canvasBlob(maskCanvas(hiddenMask)) : null};
+}
+const newId = () => 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const localStore = {
+  kind: 'local', dbp: null,
+  open(){ return this.dbp || (this.dbp = new Promise((ok, no) => { const r = indexedDB.open('alok-coloring', 1); r.onupgradeneeded = () => r.result.createObjectStore('drawings', {keyPath: 'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  async tx(mode, fn){ const d = await this.open(); return new Promise((ok, no) => { const t = d.transaction('drawings', mode), req = fn(t.objectStore('drawings')); t.oncomplete = () => ok(req.result); t.onerror = t.onabort = () => no(t.error); }); },
+  async list(){ return (await this.tx('readonly', s => s.getAll())).map(r => ({id: r.id, name: r.name, updatedAt: r.updatedAt, thumb: r.thumb})); },
+  async save(id, rec){ id = id || newId(); await this.tx('readwrite', s => s.put({id, ...rec})); return id; },
+  async load(id){ const r = await this.tx('readonly', s => s.get(id)); if (!r) throw new Error('missing'); return r; },
+  async remove(id){ await this.tx('readwrite', s => s.delete(id)); }
+};
+function cloudStore(db, assets, uid){
+  const col = db.collection('data/users/' + uid);
+  const blobAt = async id => { if (!id) return null; const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('blob'); return r.blob(); };
+  const drop = ids => ids.filter(Boolean).forEach(id => assets.delete(id).catch(() => {}));   // old images nothing points at any more
+  const up = async b => b ? (await assets.upload(b, {type: 'image/png'})).id : null;
+  return {
+    kind: 'cloud',
+    async list(){ const s = await col.where('kind', '==', 'drawing').get(); return s.docs.map(d => { const r = d.data(); return {id: d.id, name: r.name, updatedAt: r.updatedAt, thumb: r.thumb}; }); },
+    async save(id, rec){
+      const paintId = await up(rec.paint), linesId = await up(rec.lines), maskId = await up(rec.mask);
+      let old = null; if (id){ const s = await col.doc(id).get(); old = s.exists ? s.data() : null; }
+      const ref = col.doc(id || newId());
+      await ref.set({kind: 'drawing', name: rec.name, w: rec.w, h: rec.h, updatedAt: rec.updatedAt, thumb: rec.thumb, paintId, linesId, maskId});
+      if (old) drop([old.paintId, old.linesId, old.maskId]);
+      return ref.id;
+    },
+    async load(id){ const s = await col.doc(id).get(); if (!s.exists) throw new Error('missing'); const r = s.data(); const [paint, lines, mask] = await Promise.all([blobAt(r.paintId), blobAt(r.linesId), blobAt(r.maskId)]); return {...r, paint, lines, mask}; },
+    async remove(id){ const s = await col.doc(id).get(); const r = s.exists ? s.data() : null; await col.doc(id).delete(); if (r) drop([r.paintId, r.linesId, r.maskId]); }
+  };
+}
+let hasLocal = false; try { hasLocal = !!window.indexedDB; } catch (_) {}
+let downloadsApi = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { downloadsApi = d; }).catch(() => {});
+const storeP = (async () => {
+  try {
+    if (window.claude && typeof window.claude.use === 'function'){
+      const [db, user, assets] = await Promise.all(['db', 'user', 'assets'].map(n => window.claude.use(n)));
+      const uid = user ? await user.id() : null;
+      if (db && assets && uid) return cloudStore(db, assets, uid);
+    }
+  } catch (_) {}
+  return hasLocal ? localStore : null;
+})();
+
+const dateLabel = t => { try { return new Date(t).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'}); } catch (_) { return ''; } };
+async function renderMine(){
+  const box = $('mine'), list = $('mineList'), s = await storeP;
+  if (!s){ box.hidden = true; return; }
+  let items = []; try { items = await s.list(); } catch (_) { box.hidden = true; return; }
+  items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  box.hidden = !items.length; list.textContent = '';
+  for (const it of items){
+    const card = document.createElement('div'); card.className = 'mcard' + (it.id === curId ? ' cur' : '');
+    const go = document.createElement('button'); go.className = 'mgo'; go.dataset.id = it.id; go.setAttribute('aria-label', '이어서 칠하기: ' + (it.name || '그림'));
+    const im = document.createElement('img'); im.alt = ''; if (typeof it.thumb === 'string' && it.thumb.startsWith('data:image/')) im.src = it.thumb;
+    const b = document.createElement('b'); b.textContent = String(it.name || '그림');
+    const sm = document.createElement('small'); sm.textContent = dateLabel(it.updatedAt);
+    go.append(im, b, sm);
+    const del = document.createElement('button'); del.className = 'mdel'; del.dataset.id = it.id; del.setAttribute('aria-label', '이 그림 지우기'); del.textContent = '×';
+    card.append(go, del); list.append(card);
+  }
+}
+$('mineList').addEventListener('click', async e => {
+  const del = e.target.closest('.mdel'), go = e.target.closest('.mgo'), s = await storeP; if (!s) return;
+  if (del){
+    if (!del.classList.contains('armed')){ del.classList.add('armed'); del.textContent = '지울까요?'; setTimeout(() => { del.classList.remove('armed'); del.textContent = '×'; }, 2500); return; }
+    try { await s.remove(del.dataset.id); if (curId === del.dataset.id) curId = null; toast('그림을 지웠어요'); } catch (_) { toast('지우지 못했어요'); }
+    renderMine(); return;
+  }
+  if (go){
+    if (tplBusy) return; tplBusy = true; toast('그림을 불러오는 중…');
+    try { await openSaved(s, go.dataset.id); close('ovTpl'); toast('이어서 칠해 보세요'); }
+    catch (_) { toast('그림을 불러오지 못했어요'); }
+    finally { tplBusy = false; }
+  }
+});
+async function openSaved(s, id){
+  const r = await s.load(id);
+  const [pb, lb, mb] = await Promise.all([r.paint, r.lines, r.mask].map(b => b ? createImageBitmap(b) : null));
+  pushUndo(true); setSize(r.w, r.h);
+  pc.fillStyle = '#fff'; pc.fillRect(0, 0, W, H); if (pb) pc.drawImage(pb, 0, 0);
+  lc.clearRect(0, 0, W, H); if (lb) lc.drawImage(lb, 0, 0);
+  hiddenMask = null;
+  if (mb){ const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', {willReadFrequently:true}); c.drawImage(mb, 0, 0);
+    const d = c.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = d[i*4+3] > 127 ? 1 : 0; hiddenMask = m; }
+  lineMask = null; curId = id; curName = String(r.name || '그림');
+  undo.length = 0; redo.length = 0; navState();
+}
+$('bSave').onclick = async () => {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.drawImage(paint,0,0); c.drawImage(lines,0,0);
+  const png = cv.toDataURL('image/png'); $('savedImg').src = png; open('ovSave');
+  // a plain download link works when the page runs on its own (the installed app); inside claude.ai long-press the picture instead
+  let topLevel = false; try { topLevel = window.top === window; } catch (_) {}
+  const dl = $('dlBtn'), fname = `${curName} ${new Date().toISOString().slice(0, 10)}.png`;
+  dl.hidden = !(topLevel || downloadsApi); dl.onclick = null;
+  if (topLevel){ dl.href = png; dl.download = fname; }
+  else if (downloadsApi){ dl.removeAttribute('href'); dl.onclick = async () => { try { await downloadsApi.save({filename: fname, data: await (await fetch(png)).blob()}); } catch (e) { if (e && e.code !== 'cancelled' && e.code !== 'declined') toast('내려받지 못했어요'); } }; }
+  const msg = $('saveMsg'); if (saving) return;
+  msg.textContent = '내 그림에 저장하는 중…'; saving = true;
+  try {
+    const s = await storeP;
+    if (!s){ msg.textContent = '여기서는 내 그림에 저장할 수 없어요. 그림을 길게 눌러 휴대폰에 저장해 주세요.'; return; }
+    if (s.kind === 'local' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask the browser not to clear saved drawings
+    curId = await s.save(curId, await snapshotRec());
+    msg.textContent = s.kind === 'cloud' ? '내 그림에 저장했어요. 다른 기기에서도 이어서 칠할 수 있어요.' : '이 기기에 저장했어요. 도안 고르기에서 이어서 칠할 수 있어요.';
+  } catch (e) {
+    msg.textContent = e && (e.code === 'quota_or_state' || e.code === 'quota_exceeded') ? '저장 공간이 꽉 찼어요. 안 쓰는 그림을 지우고 다시 저장해 주세요.' : '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  } finally { saving = false; }
+};
+
+/* ---------- start on a blank sheet ---------- */
+renderPages(); renderTool();
+requestAnimationFrame(() => { goPage(1, false); loadTemplate(TEMPLATES[0], false); undo.length = 0; redo.length = 0; navState(); renderTool(); });
+}
+</script>
+
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
