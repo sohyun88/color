@@ -282,7 +282,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=59718cf87f"></script>
+<script src="dogan.js?v=dd9b7be1ec"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1143,8 +1143,9 @@ $('bSave').onclick = async () => {
   // a plain download link works when the page runs on its own (the installed app); inside claude.ai long-press the picture instead
   let topLevel = false; try { topLevel = window.top === window; } catch (_) {}
   const dl = $('dlBtn'), fname = `${curName} ${new Date().toISOString().slice(0, 10)}.png`;
-  dl.hidden = !(topLevel || downloadsApi); dl.onclick = null;
-  if (topLevel){ dl.href = png; dl.download = fname; }
+  dl.hidden = !(topLevel || downloadsApi || window.AndroidBridge); dl.onclick = null;
+  if (window.AndroidBridge && window.AndroidBridge.savePng){ dl.removeAttribute('href'); dl.textContent = '사진첩에 저장'; dl.onclick = () => window.AndroidBridge.savePng(png, fname); }   // inside the Android app
+  else if (topLevel){ dl.href = png; dl.download = fname; }
   else if (downloadsApi){ dl.removeAttribute('href'); dl.onclick = async () => { try { await downloadsApi.save({filename: fname, data: await (await fetch(png)).blob()}); } catch (e) { if (e && e.code !== 'cancelled' && e.code !== 'declined') toast('내려받지 못했어요'); } }; }
   const msg = $('saveMsg'); if (saving) return;
   msg.textContent = '내 그림에 저장하는 중…'; saving = true;
