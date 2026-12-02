@@ -144,6 +144,9 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 .tpl.up svg{width:40px;height:40px}
 .prev{width:100%;max-height:46vh;object-fit:contain;background:#fff;border-radius:18px;border:1px solid var(--edge)}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#ececf0;border-radius:12px;padding:3px;gap:3px}
+.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.presrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:13px;color:var(--sub);margin-top:2px}
+.presrow .seg button{padding:8px 4px;font-size:13px}
 .seg button{padding:10px 8px;border-radius:10px;font-size:14px;font-weight:500;color:#636366}
 .seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .pvwrap{position:relative}
@@ -168,29 +171,38 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 .mdel.armed{background:#fdecea;border-color:#f6c6c1;color:#d93025;font-size:12px;font-weight:700}
 .saved{width:100%;max-height:58vh;object-fit:contain;border-radius:18px;border:1px solid var(--edge);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
 
-/* landscape: paper on the left, controls stacked in a column on the right */
+/* landscape: the sheet takes almost all the width; the controls shrink to a thin vertical rail on the right,
+   with a clear gap between the sheet's card and the rail */
 @media (orientation:landscape){
-.app{grid-template-columns:minmax(0,1fr) 248px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage top" "stage ." "stage nav"}
-.top{grid-template-columns:minmax(0,1fr);padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 0 0}
-.toolcard{height:96px;padding-top:10px}
-.toolcard .art{width:52px;height:160px}
-.colorcard{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 18px;padding:8px 6px 4px}
-.page{grid-template-rows:repeat(2,52px)}
-.extras{grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,1fr));height:52px;border-top:1px solid var(--edge);margin-top:4px}
-.nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 2px;border:1px solid var(--edge);border-radius:18px;margin:0 max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) 0;padding:8px 6px}
-.nb.go{justify-self:center}
+.app{grid-template-columns:minmax(0,1fr) 92px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage top" "stage ." "stage nav"}
+.stage{margin:max(8px,env(safe-area-inset-top,0px)) 10px max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-radius:16px;box-shadow:0 0 0 1px var(--edge)}
+.top{grid-template-columns:minmax(0,1fr);gap:6px;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 0 0}
+.toolcard{height:58px;border-radius:14px;padding:6px 12px 0 0}
+.toolcard .art{width:30px;height:100px}
+.chev{right:3px;width:13px;height:13px;margin-top:-6px}
+.colorcard{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 12px;padding:4px 2px 2px;border-radius:14px}
+.page{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,34px)}
+.chip{width:26px;height:26px}
+.chip[aria-pressed=true]::after{inset:-4px;border-width:2px}
+.extras{grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,1fr));height:36px;border-top:1px solid var(--edge);margin-top:2px}
+.picker,.setsbtn{width:26px;height:26px}.picker::before{width:18px;height:18px}
+.setsbtn{grid-template-columns:repeat(3,5px);gap:3px}.setsbtn i{width:5px;height:5px}
+.dots{gap:5px}.dots button{width:5px;height:5px}.dots button.clock,.dots button.clock svg{width:11px;height:11px}
+.nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border:1px solid var(--edge);border-radius:14px;margin:0 max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) 0;padding:5px 3px}
+.nb{height:38px;border-radius:12px}.nb svg{width:21px;height:21px}
+.nb.go{width:38px}.nb.hero{width:40px;height:40px;border-radius:12px}
 }
+/* phones on their side: an even tighter rail so it fits the short screen */
 @media (orientation:landscape) and (max-height:480px){
-.app{grid-template-columns:minmax(0,1fr) 220px}
+.app{grid-template-columns:minmax(0,1fr) 80px}
+.stage{margin-top:max(4px,env(safe-area-inset-top,0px));margin-bottom:max(4px,env(safe-area-inset-bottom,0px));margin-right:8px}
 .top{gap:4px;padding-top:max(4px,env(safe-area-inset-top,0px))}
-.toolcard{height:60px;border-radius:14px;padding-top:6px}.toolcard .art{width:36px;height:110px}
-.colorcard{padding:4px;border-radius:14px}
-.page{grid-template-rows:repeat(2,40px)}
-.chip{width:32px;height:32px}
-.extras{height:40px}.picker,.setsbtn{width:32px;height:32px}.picker::before{width:22px;height:22px}
-.dots{height:12px}
-.nav{padding:2px;margin-bottom:max(4px,env(safe-area-inset-bottom,0px))}
-.nb{height:38px}.nb.go{width:38px}.nb.hero{width:42px;height:42px;border-radius:14px}.nb svg{width:22px;height:22px}
+.toolcard{height:44px;border-radius:12px;padding-top:4px}.toolcard .art{width:24px;height:80px}
+.page{grid-template-rows:repeat(4,28px)}
+.chip{width:22px;height:22px}
+.extras{height:30px}.picker,.setsbtn{width:22px;height:22px}.picker::before{width:15px;height:15px}
+.nav{padding:3px 2px;gap:2px;margin-bottom:max(4px,env(safe-area-inset-bottom,0px))}
+.nb{height:32px}.nb.go{width:32px}.nb.hero{width:34px;height:34px;border-radius:10px}.nb svg{width:19px;height:19px}
 }
 @media (orientation:portrait) and (min-width:700px){
 .top{grid-template-columns:150px minmax(0,1fr)}
@@ -241,6 +253,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
       <input type="range" id="size" min="1" max="40" value="12" aria-label="굵기">
       <button id="sPlus" aria-label="굵게"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
     </div>
+    <div class="presrow"><span>펜 필압</span><div class="seg seg4" id="presSeg"><button data-p="off">끔</button><button data-p="soft">약하게</button><button data-p="mid">보통</button><button data-p="strong">강하게</button></div></div>
   </div>
 </div>
 <div class="pop setspop" id="setsPop" hidden>
@@ -282,7 +295,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=dd9b7be1ec"></script>
+<script src="dogan.js?v=2c640b4f8c"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -698,9 +711,21 @@ function wetCommit(){
    Fingers and mice report no real pressure, so they keep the normal width. */
 let last = null, drawing = false, strokeId = null, penP = .5, penToast = false, glowW = 0;
 const isPen = e => e.pointerType === 'pen' && e.pressure > 0;
-function readPressure(e, first){ if (!isPen(e)) return; penP = first ? e.pressure : penP * .55 + e.pressure * .45; }
-const pressW = () => strokeId !== null && penOn ? Math.min(1.9, Math.max(.22, .2 + 1.6 * penP)) : 1;   // 0.5 (an ordinary press) = normal width
-const pressA = () => strokeId !== null && penOn ? Math.min(1, Math.max(.3, .3 + 1.4 * penP)) : 1;
+/* pens report very different ranges (some never pass 0.3 even pressed hard), so each press is measured against the
+   hardest press seen so far; the chosen strength then sets how much that changes size and depth.
+   width = a + b*p, alpha = c + d*p, with p from 0 (lightest) to 1 (hardest) */
+const PRESS = {off: [1, 0, 1, 0], soft: [.75, .5, .8, .2], mid: [.5, .9, .55, .45], strong: [.25, 1.5, .3, .7]};
+let pressMode = 'soft'; try { pressMode = localStorage.getItem('penPressure') || 'soft'; } catch (_) {}
+if (!PRESS[pressMode]) pressMode = 'soft';
+let pMax = .45;
+function readPressure(e, first){ if (!isPen(e)) return; const raw = e.pressure; if (raw > pMax) pMax = Math.min(1, raw); const p = Math.min(1, raw / pMax); penP = first ? p : penP * .55 + p * .45; }
+const pressW = () => { if (strokeId === null || !penOn) return 1; const c = PRESS[pressMode]; return c[0] + c[1] * penP; };
+const pressA = () => { if (strokeId === null || !penOn) return 1; const c = PRESS[pressMode]; return Math.min(1, c[2] + c[3] * penP); };
+function renderPressSeg(){ document.querySelectorAll('#presSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === pressMode)); }
+$('presSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; pressMode = b.dataset.p; renderPressSeg();
+  try { localStorage.setItem('penPressure', pressMode); } catch (_) {}
+  toast(pressMode === 'off' ? '펜 필압을 껐어요' : '펜 필압: ' + b.textContent); });
+renderPressSeg();
 let penOn = false;
 paper.addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -710,7 +735,7 @@ paper.addEventListener('pointerdown', e => {
   try { paper.setPointerCapture(e.pointerId); } catch (_) {}
   const p = pos(e), t = activeTool();
   if (t === 'fill'){ pendingFill = {id: e.pointerId, p, cx: e.clientX, cy: e.clientY}; return; }
-  penOn = isPen(e); if (penOn){ lastPenAt = performance.now(); if (!penToast){ penToast = true; toast('펜 필압이 켜졌어요: 살살 누르면 가늘게'); } }
+  penOn = isPen(e); if (penOn){ lastPenAt = performance.now(); if (!penToast){ penToast = true; toast('펜 필압이 켜졌어요 · 세기는 도구 메뉴에서 바꿀 수 있어요'); } }
   readPressure(e, true);
   pushUndo(false);
   drawing = true; last = p; strokeId = e.pointerId;
@@ -738,7 +763,7 @@ function cancelStroke(){
 const end = e => {
   if (e && pendingFill && e.pointerId === pendingFill.id){ const f = pendingFill; pendingFill = null;
     if (e.type === 'pointerup' && !pinchLock && Math.hypot(e.clientX - f.cx, e.clientY - f.cy) < 14) floodFill(f.p.x|0, f.p.y|0, color); return; }
-  if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; };
+  if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; pMax = Math.max(.3, pMax * .995); };
 paper.addEventListener('pointerup', end); paper.addEventListener('pointercancel', end);
 function setTool(t){ mode = t === 'fill' ? 'fill' : 'draw'; renderTool(); }
 
