@@ -298,7 +298,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=d1129e9c27"></script>
+<script src="dogan.js?v=9165e2b4d4"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -517,6 +517,7 @@ function zoomAt(m, s){ s = Math.min(6, Math.max(1, s)); const k = s / view.s; vi
 const stagePt = e => { const r = stage.getBoundingClientRect(); return {x: e.clientX - r.left - paper.offsetLeft, y: e.clientY - r.top - paper.offsetTop}; };
 stage.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
+  if (strokeId !== null || bridging || performance.now() - lastPenAt < 800) return;   // a palm next to the pen: neither paint nor zoom
   touches.set(e.pointerId, stagePt(e));
   if (touches.size >= 2){
     e.stopPropagation(); e.preventDefault();
@@ -732,6 +733,18 @@ renderPressSeg();
 let penOn = false;
 paper.addEventListener('pointerdown', e => {
   e.preventDefault();
+  if (bridging){
+    const p = pos(e), gap = Math.hypot(p.x - last.x, p.y - last.y);
+    if (e.pointerType === 'pen' && activeTool() === bridging.tool && gap < Math.max(70 * U, widthPx() * 5)){
+      clearTimeout(bridgeT); bridging = null; strokeId = e.pointerId; penOn = true; lastPenAt = performance.now();
+      try { paper.setPointerCapture(e.pointerId); } catch (_) {}
+      readPressure(e, false);
+      const w = widthPx() * pressW();
+      if (wetTool) wetSeg(wc, last, p, wetTool, wetTool === 'glow' ? glowW : w, sampleUnder); else seg(pc, last, p, activeTool(), w);
+      last = p; return;
+    }
+    finishStroke();
+  }
   if (drawing) return;                                   // a palm or second finger landing mid-stroke is ignored
   if (pinchLock || (e.pointerType === 'touch' && touches.size > 1)) return;          // two fingers zoom, they don't paint
   if (e.pointerType === 'touch' && performance.now() - lastPenAt < 1500) return;   // palm resting while the pen is in use
@@ -759,14 +772,25 @@ paper.addEventListener('pointermove', e => {
 });
 let pendingFill = null;
 function cancelStroke(){
-  pendingFill = null; if (!drawing) return;
+  pendingFill = null; clearTimeout(bridgeT); bridging = null; if (!drawing) return;
   drawing = false; last = null; wc.clearRect(0, 0, W, H); wetTool = null; wet.style.filter = 'none'; wet.style.mixBlendMode = 'multiply'; under = null; strokeId = null; penOn = false; penP = .5;
   const u = undo.pop(); if (u) restore(u); navState();
 }
 const end = e => {
   if (e && pendingFill && e.pointerId === pendingFill.id){ const f = pendingFill; pendingFill = null;
     if (e.type === 'pointerup' && !pinchLock && Math.hypot(e.clientX - f.cx, e.clientY - f.cy) < 14) floodFill(f.p.x|0, f.p.y|0, color); return; }
-  if (e && strokeId !== null && e.pointerId !== strokeId) return; drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; pMax = Math.max(.3, pMax * .995); };
+  if (e && strokeId !== null && e.pointerId !== strokeId) return;
+  if (!drawing || bridging) return;
+  // a pen often loses contact for an instant mid-line (a light touch, a bump): wait briefly before ending the stroke,
+  // so if the pen comes back down where it left off the line simply continues instead of starting again with a dot
+  if (e && e.pointerType === 'pen'){ strokeId = null; bridging = {tool: activeTool()}; bridgeT = setTimeout(finishStroke, 180); return; }
+  finishStroke();
+};
+let bridging = null, bridgeT = 0;
+function finishStroke(){
+  clearTimeout(bridgeT); bridging = null; if (!drawing) return;
+  drawing = false; last = null; wetCommit(); under = null; strokeId = null; penOn = false; penP = .5; pMax = Math.max(.3, pMax * .995);
+}
 paper.addEventListener('pointerup', end); paper.addEventListener('pointercancel', end);
 function setTool(t){ mode = t === 'fill' ? 'fill' : 'draw'; renderTool(); }
 
