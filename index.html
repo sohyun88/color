@@ -303,7 +303,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=1c8abf3c5c"></script>
+<script src="dogan.js?v=d48ef7f0a3"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1228,7 +1228,9 @@ $('bSave').onclick = async () => {
 
 /* ---------- pen check: lists what the pen really sends for each stroke, so pressure and broken lines can be tuned
    from facts (input type, pressure range, how the stroke ended, gap to the next one). Nothing leaves the device. ---------- */
-let diag = null;
+let diag = null, penNative = null;
+// the Android app reports what it saw of the S Pen: lifts, rejoins, glide samples kept while the pen looked "hovering"
+window.__penNative = (lifts, joined, glides, hoverMax, liftDist) => { penNative = {lifts, joined, glides, hoverMax, liftDist}; renderDiag(); };
 function renderDiag(){
   const box = $('diagBox'); if (!diag){ box.hidden = true; return; }
   box.hidden = false;
@@ -1236,7 +1238,8 @@ function renderDiag(){
   const lines = diag.strokes.slice(-8).map(r =>
     `${r.n}. ${r.type}${r.primary ? '' : '(2nd)'} ${r.accepted ? '그림' : '무시'} 압${f(r.pMin)}~${f(r.pMax)} 이동${r.moves} 최대틈${Math.round(r.maxGap)}ms 끝:${r.end}` +
     (r.prevGap != null ? ` | 앞획과 ${Math.round(r.prevGap)}ms·${Math.round(r.prevDist)}px` : '') + (r.note ? ' ' + r.note : ''));
-  box.textContent = `펜 진단 (필압 ${$('presSeg').querySelector('[aria-pressed=true]').textContent} · 굵기 ${size} · 펜 압력 신호 ${pressureWorks() ? '있음' : '거의 없음 → 필압 무시하고 손가락처럼 칠함'})\n` + (lines.join('\n') || '펜으로 몇 번 그어 보세요');
+  box.textContent = `펜 진단 (필압 ${$('presSeg').querySelector('[aria-pressed=true]').textContent} · 굵기 ${size} · 펜 압력 신호 ${pressureWorks() ? '있음' : '거의 없음 → 필압 무시하고 손가락처럼 칠함'})\n` +
+    (penNative ? `S펜(앱): 떨어짐 ${penNative.lifts} · 다시 닿아 이어짐 ${penNative.joined} · 떠 보여도 이어 그림 ${penNative.glides} · 높이 ${(+penNative.liftDist).toFixed(2)}/${(+penNative.hoverMax).toFixed(2)}\n` : '') +(lines.join('\n') || '펜으로 몇 번 그어 보세요');
 }
 function diagFind(id){ return diag && diag.cur.get(id); }
 stage.addEventListener('pointerdown', e => {
