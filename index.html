@@ -303,7 +303,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=a84eed9c49"></script>
+<script src="dogan.js?v=1c8abf3c5c"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -727,13 +727,14 @@ const PRESS = {off: [1, 0, 1, 0], soft: [.75, .5, .8, .2], mid: [.5, .9, .55, .4
 let pressMode = 'soft'; try { pressMode = localStorage.getItem('penPressure') || 'soft'; } catch (_) {}
 if (!PRESS[pressMode]) pressMode = 'soft';
 let pMax = .45;
-// some pens (a Galaxy S Pen inside the app, for one) report almost no pressure at all: until a pen has shown a real
-// pressure (0.15 or more), its pressure is ignored and it paints exactly like a finger
-let pSeen = 0;
-const pressureWorks = () => pSeen >= .15;
+// some pens (a Galaxy S Pen inside the app, for one) report almost no pressure, with a rare stray spike: pressure is
+// used only once a pen's AVERAGE reading over its recent samples is real (0.12 or more); until then it paints like a finger
+let pAvg = 0, pN = 0;
+const pressureWorks = () => pN >= 30 && pAvg >= .12;
 function readPressure(e, first){
   if (e.pointerType !== 'pen') return; const raw = e.pressure || 0;
-  if (raw > pSeen){ const was = pressureWorks(); pSeen = raw; if (!was && pressureWorks() && !penToast){ penToast = true; toast('펜 필압이 켜졌어요 · 세기는 도구 메뉴에서 바꿀 수 있어요'); } }
+  const was = pressureWorks(); pN++; pAvg += (raw - pAvg) / Math.min(pN, 80);
+  if (!was && pressureWorks() && !penToast){ penToast = true; toast('펜 필압이 켜졌어요 · 세기는 도구 메뉴에서 바꿀 수 있어요'); }
   if (raw > pMax) pMax = Math.min(1, raw); const p = Math.min(1, raw / pMax); penP = first ? p : penP * .55 + p * .45;
 }
 const pressW = () => { if (strokeId === null || !penOn || !pressureWorks()) return 1; const c = PRESS[pressMode]; return c[0] + c[1] * penP; };
