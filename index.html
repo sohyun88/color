@@ -303,7 +303,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=ea5537c682"></script>
+<script src="dogan.js?v=a84eed9c49"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -727,9 +727,17 @@ const PRESS = {off: [1, 0, 1, 0], soft: [.75, .5, .8, .2], mid: [.5, .9, .55, .4
 let pressMode = 'soft'; try { pressMode = localStorage.getItem('penPressure') || 'soft'; } catch (_) {}
 if (!PRESS[pressMode]) pressMode = 'soft';
 let pMax = .45;
-function readPressure(e, first){ if (!isPen(e)) return; const raw = e.pressure; if (raw > pMax) pMax = Math.min(1, raw); const p = Math.min(1, raw / pMax); penP = first ? p : penP * .55 + p * .45; }
-const pressW = () => { if (strokeId === null || !penOn) return 1; const c = PRESS[pressMode]; return c[0] + c[1] * penP; };
-const pressA = () => { if (strokeId === null || !penOn) return 1; const c = PRESS[pressMode]; return Math.min(1, c[2] + c[3] * penP); };
+// some pens (a Galaxy S Pen inside the app, for one) report almost no pressure at all: until a pen has shown a real
+// pressure (0.15 or more), its pressure is ignored and it paints exactly like a finger
+let pSeen = 0;
+const pressureWorks = () => pSeen >= .15;
+function readPressure(e, first){
+  if (e.pointerType !== 'pen') return; const raw = e.pressure || 0;
+  if (raw > pSeen){ const was = pressureWorks(); pSeen = raw; if (!was && pressureWorks() && !penToast){ penToast = true; toast('펜 필압이 켜졌어요 · 세기는 도구 메뉴에서 바꿀 수 있어요'); } }
+  if (raw > pMax) pMax = Math.min(1, raw); const p = Math.min(1, raw / pMax); penP = first ? p : penP * .55 + p * .45;
+}
+const pressW = () => { if (strokeId === null || !penOn || !pressureWorks()) return 1; const c = PRESS[pressMode]; return c[0] + c[1] * penP; };
+const pressA = () => { if (strokeId === null || !penOn || !pressureWorks()) return 1; const c = PRESS[pressMode]; return Math.min(1, c[2] + c[3] * penP); };
 function renderPressSeg(){ document.querySelectorAll('#presSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === pressMode)); }
 $('presSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; pressMode = b.dataset.p; renderPressSeg();
   try { localStorage.setItem('penPressure', pressMode); } catch (_) {}
@@ -739,8 +747,8 @@ let penOn = false;
 paper.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (bridging){
-    const p = pos(e), gap = Math.hypot(p.x - last.x, p.y - last.y);
-    if (e.pointerType === 'pen' && activeTool() === bridging.tool && gap < Math.max(70 * U, widthPx() * 5)){
+    const p = pos(e), screenGap = Math.hypot(p.x - last.x, p.y - last.y) * paper.getBoundingClientRect().width / W;
+    if (e.pointerType === 'pen' && activeTool() === bridging.tool && screenGap < 90){
       clearTimeout(bridgeT); bridging = null; strokeId = e.pointerId; penOn = true; lastPenAt = performance.now();
       try { paper.setPointerCapture(e.pointerId); } catch (_) {}
       readPressure(e, false);
@@ -756,7 +764,7 @@ paper.addEventListener('pointerdown', e => {
   try { paper.setPointerCapture(e.pointerId); } catch (_) {}
   const p = pos(e), t = activeTool();
   if (t === 'fill'){ pendingFill = {id: e.pointerId, p, cx: e.clientX, cy: e.clientY}; return; }
-  penOn = isPen(e); if (penOn){ lastPenAt = performance.now(); if (!penToast){ penToast = true; toast('펜 필압이 켜졌어요 · 세기는 도구 메뉴에서 바꿀 수 있어요'); } }
+  penOn = e.pointerType === 'pen'; if (penOn) lastPenAt = performance.now();
   readPressure(e, true);
   pushUndo(false);
   drawing = true; last = p; strokeId = e.pointerId;
@@ -788,7 +796,7 @@ const end = e => {
   if (!drawing || bridging) return;
   // a pen often loses contact for an instant mid-line (a light touch, a bump): wait briefly before ending the stroke,
   // so if the pen comes back down where it left off the line simply continues instead of starting again with a dot
-  if (e && e.pointerType === 'pen'){ strokeId = null; bridging = {tool: activeTool()}; bridgeT = setTimeout(finishStroke, 180); return; }
+  if (e && e.pointerType === 'pen'){ strokeId = null; bridging = {tool: activeTool()}; bridgeT = setTimeout(finishStroke, 260); return; }
   finishStroke();
 };
 let bridging = null, bridgeT = 0;
@@ -1227,7 +1235,7 @@ function renderDiag(){
   const lines = diag.strokes.slice(-8).map(r =>
     `${r.n}. ${r.type}${r.primary ? '' : '(2nd)'} ${r.accepted ? '그림' : '무시'} 압${f(r.pMin)}~${f(r.pMax)} 이동${r.moves} 최대틈${Math.round(r.maxGap)}ms 끝:${r.end}` +
     (r.prevGap != null ? ` | 앞획과 ${Math.round(r.prevGap)}ms·${Math.round(r.prevDist)}px` : '') + (r.note ? ' ' + r.note : ''));
-  box.textContent = `펜 진단 (필압 ${$('presSeg').querySelector('[aria-pressed=true]').textContent} · 굵기 ${size})\n` + (lines.join('\n') || '펜으로 몇 번 그어 보세요');
+  box.textContent = `펜 진단 (필압 ${$('presSeg').querySelector('[aria-pressed=true]').textContent} · 굵기 ${size} · 펜 압력 신호 ${pressureWorks() ? '있음' : '거의 없음 → 필압 무시하고 손가락처럼 칠함'})\n` + (lines.join('\n') || '펜으로 몇 번 그어 보세요');
 }
 function diagFind(id){ return diag && diag.cur.get(id); }
 stage.addEventListener('pointerdown', e => {
@@ -1242,7 +1250,7 @@ stage.addEventListener('pointerdown', e => {
 stage.addEventListener('pointerdown', e => {
   const r = diagFind(e.pointerId); if (!r) return;
   r.accepted = strokeId === e.pointerId || !!(pendingFill && pendingFill.id === e.pointerId);
-  if (r.accepted && r.type === 'pen' && r.prevGap != null && r.prevGap < 180) r.note = '→앞 획에 이어짐';
+  if (r.accepted && r.type === 'pen' && r.prevGap != null && r.prevGap < 260 && r.prevDist < 90) r.note = '→앞 획에 이어짐';
 });
 stage.addEventListener('pointermove', e => {
   const r = diagFind(e.pointerId); if (!r) return;
