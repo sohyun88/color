@@ -147,7 +147,8 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 .seg4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .presrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:13px;color:var(--sub);margin-top:2px}
 .presrow .seg button{padding:8px 4px;font-size:13px}
-.diagbtn{justify-self:end;font-size:12px;color:var(--sub);padding:6px 10px;border-radius:999px;background:#ececf0}
+.penbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.diagbtn{font-size:12px;color:var(--sub);padding:6px 10px;border-radius:999px;background:#ececf0}
 .diagbtn[aria-pressed=true]{background:#fde8e6;color:#d93025}
 .diag{position:absolute;left:8px;top:8px;z-index:2;max-width:min(560px,calc(100% - 16px));padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.93);box-shadow:0 2px 10px rgba(0,0,0,.15);font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#1c1c1e;pointer-events:none;white-space:pre-wrap;word-break:break-all}
 .seg button{padding:10px 8px;border-radius:10px;font-size:14px;font-weight:500;color:#636366}
@@ -261,7 +262,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
       <button id="sPlus" aria-label="굵게"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
     </div>
     <div class="presrow"><span>펜 필압</span><div class="seg seg4" id="presSeg"><button data-p="off">끔</button><button data-p="soft">약하게</button><button data-p="mid">보통</button><button data-p="strong">강하게</button></div></div>
-    <button class="diagbtn" id="diagBtn" aria-pressed="false">펜 진단 켜기</button>
+    <div class="penbtns"><button class="diagbtn" id="lightBtn" hidden aria-pressed="true">S펜 살짝 대도 그리기: 켬</button><button class="diagbtn" id="diagBtn" aria-pressed="false">펜 진단 켜기</button></div>
   </div>
 </div>
 <div class="pop setspop" id="setsPop" hidden>
@@ -303,7 +304,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radiu
 
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="dogan.js?v=d48ef7f0a3"></script>
+<script src="dogan.js?v=c076e85f62"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1230,7 +1231,7 @@ $('bSave').onclick = async () => {
    from facts (input type, pressure range, how the stroke ended, gap to the next one). Nothing leaves the device. ---------- */
 let diag = null, penNative = null;
 // the Android app reports what it saw of the S Pen: lifts, rejoins, glide samples kept while the pen looked "hovering"
-window.__penNative = (lifts, joined, glides, hoverMax, liftDist) => { penNative = {lifts, joined, glides, hoverMax, liftDist}; renderDiag(); };
+window.__penNative = (lifts, joined, glides, hoverMax, liftDist, lightStarts, nearLimit, lightOn) => { penNative = {lifts, joined, glides, hoverMax, liftDist, lightStarts, nearLimit, lightOn}; renderDiag(); };
 function renderDiag(){
   const box = $('diagBox'); if (!diag){ box.hidden = true; return; }
   box.hidden = false;
@@ -1239,7 +1240,8 @@ function renderDiag(){
     `${r.n}. ${r.type}${r.primary ? '' : '(2nd)'} ${r.accepted ? '그림' : '무시'} 압${f(r.pMin)}~${f(r.pMax)} 이동${r.moves} 최대틈${Math.round(r.maxGap)}ms 끝:${r.end}` +
     (r.prevGap != null ? ` | 앞획과 ${Math.round(r.prevGap)}ms·${Math.round(r.prevDist)}px` : '') + (r.note ? ' ' + r.note : ''));
   box.textContent = `펜 진단 (필압 ${$('presSeg').querySelector('[aria-pressed=true]').textContent} · 굵기 ${size} · 펜 압력 신호 ${pressureWorks() ? '있음' : '거의 없음 → 필압 무시하고 손가락처럼 칠함'})\n` +
-    (penNative ? `S펜(앱): 떨어짐 ${penNative.lifts} · 다시 닿아 이어짐 ${penNative.joined} · 떠 보여도 이어 그림 ${penNative.glides} · 높이 ${(+penNative.liftDist).toFixed(2)}/${(+penNative.hoverMax).toFixed(2)}\n` : '') +(lines.join('\n') || '펜으로 몇 번 그어 보세요');
+    (penNative ? `S펜(앱): 떨어짐 ${penNative.lifts} · 다시 닿아 이어짐 ${penNative.joined} · 떠 보여도 이어 그림 ${penNative.glides} · 높이 ${(+penNative.liftDist).toFixed(2)}/${(+penNative.hoverMax).toFixed(2)}`
+      + (penNative.lightStarts != null ? ` · 살짝 대서 시작 ${penNative.lightStarts} (기준 ${(+penNative.nearLimit).toFixed(1)}, ${penNative.lightOn ? '켬' : '끔'})` : '') + `\n` : '') +(lines.join('\n') || '펜으로 몇 번 그어 보세요');
 }
 function diagFind(id){ return diag && diag.cur.get(id); }
 stage.addEventListener('pointerdown', e => {
@@ -1269,6 +1271,15 @@ const diagEnd = e => {
   setTimeout(renderDiag, 0);
 };
 stage.addEventListener('pointerup', diagEnd, true); stage.addEventListener('pointercancel', diagEnd, true);
+// inside the Android app: a pen laid on the glass without pressing can draw too (on by default, remembered)
+if (window.AndroidBridge && window.AndroidBridge.setLightTouch){
+  let on = true; try { on = localStorage.getItem('penLightTouch') !== 'off'; } catch (_) {}
+  const show = () => { $('lightBtn').hidden = false; $('lightBtn').setAttribute('aria-pressed', on); $('lightBtn').textContent = 'S펜 살짝 대도 그리기: ' + (on ? '켬' : '끔'); };
+  window.AndroidBridge.setLightTouch(on); show();
+  $('lightBtn').onclick = () => { on = !on; window.AndroidBridge.setLightTouch(on); show();
+    try { localStorage.setItem('penLightTouch', on ? 'on' : 'off'); } catch (_) {}
+    toast(on ? 'S펜을 살짝 대기만 해도 그려요' : 'S펜을 눌러야 그려져요'); };
+}
 $('diagBtn').onclick = () => {
   diag = diag ? null : {strokes: [], cur: new Map(), count: 0, lastEnd: null};
   $('diagBtn').setAttribute('aria-pressed', !!diag); $('diagBtn').textContent = diag ? '펜 진단 끄기' : '펜 진단 켜기';
